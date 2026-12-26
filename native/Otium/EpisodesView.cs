@@ -93,6 +93,7 @@ public sealed partial class EpisodesView : UserControl
             var b = new RadioButton { Content = c, Style = Look.Of("Pill"), GroupName = "season" + GetHashCode(), IsChecked = p == part }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, p.Label + (over ? ", all seen" : ""));
             b.Checked += (_, _) => { if (part != p) Season(p, null, true); }; seasons.Children.Add(b);
         }
+        Look.Toward(seasons);
     }
     /// How far you are, and when you would be through.
     void Line()
@@ -115,7 +116,7 @@ public sealed partial class EpisodesView : UserControl
     void Season(Part p, Episode? start, bool move)
     {
         var from = data!.Parts.IndexOf(part!); var to = data.Parts.IndexOf(p); part = p;
-        foreach (var (b, i) in seasons.Children.Cast<RadioButton>().Select((b, i) => (b, i))) b.IsChecked = i == to;
+        foreach (var (b, i) in seasons.Children.Cast<RadioButton>().Select((b, i) => (b, i))) b.IsChecked = i == to; Look.Toward(seasons);
         tiles = [.. p.Eps.Select(e => new Tile
         {
             Shape = data.Tall ? "tall" : "episode", Title = Veil(e) ? $"Episode {e.N}" : e.Title, Next = e.N, Mine = Seen(e), Progress = 0, Kind = "episode",

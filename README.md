@@ -88,7 +88,7 @@ Your films are on Letterboxd, your series on Simkl, your anime on MyAnimeList, y
 
 It works without any account as well: say what you like, or just start adding.
 
-> **Your library is a folder on your own PC.** There is no Otium account, there are no statistics and there are no ads.
+> **Your library is a folder on your own PC.** You need no account, there are no statistics and there are no ads.
 
 ---
 
@@ -174,6 +174,10 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 
 **On several PCs, if you want it**
 - Online sync through a hidden folder in your own Google Drive, which only Otium can open
+
+**A profile to show, if you want one**
+- A page of your own with your achievements, favourites, numbers and what you finished lately. It opens in any browser
+- You choose what is on it, and whether everybody can open it or only people with your link. Off until you switch it on, and deleted with one button
 
 **Part of Windows**
 - Links to Steam, Spotify and Epic Games open the app when you have it, and the web page when you do not
@@ -261,12 +265,13 @@ A game controller works everywhere as well.
 
 ## Privacy
 
-- **On your PC.** Your library, settings and sign-ins are in a folder of your own, `%APPDATA%\Otium` for the installer version. There are no accounts at Otium, no statistics and no ads.
+- **On your PC.** Your library, settings and sign-ins are in a folder of your own, `%APPDATA%\Otium` for the installer version. No account is needed, and there are no statistics and no ads.
 - **Locked.** Sign-ins and keys are locked with Windows' own protection. A copy of the file is of no use on another PC.
 - **Looked after.** What only you can make (ratings, notes, added titles, settings) has daily copies in `backups`, and a damaged file is repaired from them by itself.
 - **Online sync is off** until you sign in with Google. It then keeps a copy in a hidden folder of your own Google Drive, which only Otium can open. Your sign-ins and keys stay on each PC. If you have no name or picture in Otium yet, it takes those of your Google account.
+- **Your profile online is off** until you make one. Then the parts you choose, and nothing else, are kept on Otium's service so that others can see them. Switching it off empties it, and *Delete my profile* removes it from the database at once. Google only confirms that it is you: Otium does not learn your name or email address from it.
 - **Who Otium talks to:** the accounts you connect, public catalogues and their picture servers, and GitHub to look for a new version. The catalogues receive what you search for or open: a name, a tag or a public number.
-- **One small service.** IGDB and MyAnimeList want a secret that cannot be put in an app, so a service of Otium keeps it. For games it is sent what you type in the search and the name or number of a game, and nothing about you. For MyAnimeList it passes the permission on to your PC and keeps nothing. Its code is in [`service/`](service).
+- **One small service.** IGDB and MyAnimeList want a secret that cannot be put in an app, so a service of Otium keeps it. Profiles are kept there as well. For games it is sent what you type in the search and the name or number of a game, and nothing about you. For MyAnimeList it passes the permission on to your PC and keeps nothing of it. Its code is in [`service/`](service).
 - **Trailers** are played by YouTube's own player inside the app, only after you press it.
 
 The whole [privacy policy](docs/PRIVACY.md) is one page. The full list of services and licences is in [THIRD-PARTY.md](THIRD-PARTY.md).
@@ -286,7 +291,7 @@ flowchart TB
       E <--> F
       L --> E
     end
-    S["<b>Otium's small service</b><br/>keeps two secrets, no records"]
+    S["<b>Otium's small service</b><br/>keeps two secrets, and the profiles<br/>people chose to show"]
     A["<b>Your accounts</b><br/>Simkl, AniList, MyAnimeList,<br/>Spotify, Duolingo"]
     C["<b>Public catalogues</b><br/>TMDB, TVmaze, Steam, Deezer,<br/>Open Library, Wikipedia and more"]
     D["<b>Your Google Drive</b><br/>hidden folder, only if you want sync"]
@@ -295,12 +300,14 @@ flowchart TB
     E --> S
     S --> I["IGDB and MyAnimeList's sign-in"]
     E <-.-> D
+    S <-.-> B[("Profiles, only if you make one")]
+    V["Friends, in any browser"] -.-> S
 ```
 
 - **Two programs, one app.** The window starts the engine hidden and talks to it on an address only this PC can reach. The Store version uses port 8766, so both can be installed.
 - **The engine decides, the window draws.** What a screen shows arrives ready-made, so the window never has to hold a whole library.
 - **Every site can fail.** Each one is asked by itself. If one is down, its last answer stays and the others go on.
-- **No database.** The library is built from the sites' lists and your own changes. Lose it, and it is built again.
+- **No database on your PC.** The library is built from the sites' lists and your own changes. Lose it, and it is built again.
 
 ---
 
@@ -312,7 +319,7 @@ flowchart TB
 | Engine | Python 3.10 or newer, standard library only: no packages to install or keep safe |
 | Storage | JSON files and pictures in your own folder; Windows' DPAPI for sign-ins and keys |
 | Sync | Google Drive's app folder, in the person's own account |
-| Service | JavaScript functions on Vercel, without dependencies |
+| Service | JavaScript functions on Vercel; a Postgres database at Neon for profiles, with its driver as the only dependency |
 | Installer | Its own, in C#, with a trimmed copy of Python inside; MSIX for the Microsoft Store |
 | Tests | Python's `unittest`, and a tour through every main screen of the real window; GitHub Actions |
 | Type | Barlow Condensed for titles, Segoe UI for everything else |
@@ -326,7 +333,7 @@ flowchart TB
 - Windows 10 or 11, 64-bit
 - Python 3.10 or newer
 - To build the window: the .NET 10 SDK and the C++ build tools of Visual Studio
-- Node.js, only for the tests of the service
+- Node.js 22.13 or newer, only for the tests of the service
 
 ### Start
 
@@ -405,6 +412,7 @@ otium/
 | `fun.py`, `tunes.py` | The Lounge, and what kind of music an artist makes |
 | `patches.py`, `recent.py` | News of the games you follow, and your recent searches |
 | `notices.py` | What is worth telling you, and when |
+| `online.py` | Your profile online: what is shown, and keeping it up to date |
 | `cloud.py`, `vault.py`, `updates.py`, `prefs.py`, `me.py` | Online sync, locked sign-ins, new versions, your settings, and your plans and history |
 
 [AI-CONTEXT.md](AI-CONTEXT.md) goes deeper: how the parts work together, and the rules that are easy to miss.
@@ -451,7 +459,7 @@ The installer version keeps everything in `%APPDATA%\Otium`, the Store version i
 
 ## Testing and quality
 
-- **More than 400 tests** for the engine and the service. They need no internet, no account and no real library.
+- **About 450 tests** for the engine and the service. They need no internet, no account and no real library.
 - **The real window** is opened on a made-up library and goes through its main screens in both themes, after every push.
 - **Two versions of Python**, the oldest supported one and the newest, run on GitHub for every push and pull request.
 - **Updates are checked twice.** A download is only used if its size and SHA-256 are the ones GitHub states, and it is checked again right before it starts.
@@ -482,6 +490,7 @@ Every version and what changed in it is in the [changelog](CHANGELOG.md).
 Bug reports, ideas and code are all welcome.
 
 - [Report a problem or suggest something](https://github.com/otium-library/otium/issues/new/choose)
+- [Discussions](https://github.com/otium-library/otium/discussions): questions, ideas, and how you use Otium
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to set things up, and what must stay true
 
 ---

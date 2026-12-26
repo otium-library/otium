@@ -2,7 +2,7 @@
 //
 // MyAnimeList gives an app a secret that must not be shipped inside a program people install, so this small service keeps it. It does two
 // things: it sends you to MyAnimeList's own page, and it swaps the answer for the permission your copy of Otium keeps on your PC.
-// It has no database, writes no logs of its own, and never sees your lists or your password.
+// It keeps nothing of it, writes no logs of its own, and never sees your lists or your password. (The database of this service is only for profiles: people.js.)
 //
 // begin -> MyAnimeList -> back -> your PC (a sealed box) -> token
 // The box can only be opened here, and only together with a proof that never left your PC until then.

@@ -117,6 +117,7 @@ public sealed partial class Look : ResourceDictionary
             var rate = new MenuFlyoutSubItem { Text = "Rate it" }; for (var n = 10; n > 0; n--) { var v = n; rate.Items.Add(One(n.ToString(), () => _ = Quick(t, new Ask { Op = "set", Rating = v }, $"You gave {t.Title} {v}"))); } Item(rate);
         }
         Item(new MenuFlyoutSeparator()); Item(One("Choose a cover", () => MainWindow.Now.Wear(t)));
+        if (t.Mine && t.Id is { } own && Public.Shown) { var off = Public.IsApart(own); Item(One(off ? "Show on my profile" : "Keep off my profile", () => _ = Public.Apart(own, t.Title, !off))); }
         if (!t.Mine && t.Key is not null) { Item(One("Not for me", () => _ = MainWindow.Now.Never(t.Key, t.Title))); }
         return m;
     }
@@ -210,6 +211,12 @@ public sealed partial class Look : ResourceDictionary
         var inside = new Grid { Background = Ink(0), Children = { content } }; inside.PointerWheelChanged += Wheel;
         return new() { Content = inside, HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = bar, VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false };
     }
+    /// Brings the chosen one of a row that is wider than the window to where it can be seen. Only the row moves, never the page.
+    public static void Toward(Panel row) => row.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (!row.IsLoaded || Otium.Motion.Up<ScrollViewer>(row) is not { } s || row.Children.OfType<RadioButton>().FirstOrDefault(b => b.IsChecked == true) is not { ActualWidth: > 0 } b) return;
+        s.ChangeView(b.TransformToVisual(row).TransformPoint(default).X + b.ActualWidth / 2 - s.ViewportWidth / 2, null, null, true);
+    });
 
     public static Button Button(string text, string style, Action click)
     {

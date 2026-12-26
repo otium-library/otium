@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/u/:handle", "destination": "/api/people?what=page&handle=:handle" },
+    { "source": "/u/:handle/:key", "destination": "/api/people?what=page&handle=:handle&key=:key" },
+    { "source": "/api/people/:what", "destination": "/api/people?what=:what" },
+    { "source": "/:what(report|desk)", "destination": "/api/people?what=:what" },
+    { "source": "/rules", "destination": "/rules.html" }
+  ]
+}

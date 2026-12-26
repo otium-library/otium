@@ -15,6 +15,13 @@ Otium itself is MIT licensed (see `LICENSE`). The installer also carries, or the
 | zlib, bzip2, liblzma, expat | zlib licence, bzip2 licence, public domain, MIT |
 | Barlow Condensed | SIL Open Font License 1.1, (c) The Barlow Project Authors (full text in `Assets/BarlowCondensed-OFL.txt`) |
 
+## Used by the service (`service/`), not in the app
+
+| Part | Licence |
+|---|---|
+| `@neondatabase/serverless` | MIT, (c) Neon |
+| Barlow Condensed | SIL Open Font License 1.1 (full text beside it in `service/look`) |
+
 ## Data shown by the app
 
 Otium asks these services directly from your computer. None of them endorses or certifies Otium. Titles, descriptions, covers and pictures belong to their owners.

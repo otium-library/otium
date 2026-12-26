@@ -10,7 +10,7 @@ What goes into Partner Center, field by field. Keep it true to the version that 
 
 Your films are on one site, your series on another, your games on Steam and your music on Spotify. Otium puts them together in one library, and shows what is worth your time next.
 
-Otium is the Roman word for time that is your own. It is a native Windows app: there is no Otium account, no advertising and no tracking, and your library is a folder on your own PC.
+Otium is the Roman word for time that is your own. It is a native Windows app: no account is needed, there is no advertising and no tracking, and your library is a folder on your own PC.
 
 ONE LIBRARY
 Films, series, anime, games, manga, books and music. A title that is on three of your sites appears once, with each site's rating beside it.
@@ -35,6 +35,9 @@ Simkl, AniList and MyAnimeList connect with one click: you accept on their page,
 
 THE SAME ON ALL YOUR PCS, IF YOU WANT
 Online sync keeps a copy in a hidden folder of your own Google Drive, and your library is the same on every PC you sign in on. It is off until you switch it on.
+
+A PROFILE TO SHOW, IF YOU WANT
+A page of your own with your achievements, favourites and what you finished lately. You choose what is on it and who can open it, and you can delete it at any time. It is off until you switch it on.
 
 Otium is free and open source. It is not affiliated with, or endorsed by, any of the services named here. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
@@ -61,7 +64,7 @@ In `native/out/store-pictures-3.5.1`, made with a debug build on a made-up libra
 
 ## Short description
 
-Your films, series, anime, games, books and music in one library, kept on your PC. No account, no ads.
+Your films, series, anime, games, books and music in one library, kept on your PC. No account needed, no ads.
 
 ## Product features
 
@@ -86,11 +89,12 @@ Otium is a desktop app (WinUI 3, Win32). It starts its own helper process, inclu
 
 ## Notes for the testers
 
-No account is needed. Start Otium, choose a few titles you like (or skip), and every section works. To try a connection without an account of your own: your picture (top right), Accounts, Duolingo, and type any public Duolingo name. Notifications and online sync are off until they are switched on in Settings; online sync needs a Google account.
+No account is needed. Start Otium, choose a few titles you like (or skip), and every section works. To try a connection without an account of your own: your picture (top right), Accounts, Duolingo, and type any public Duolingo name. Notifications and online sync are off until they are switched on in Settings; online sync needs a Google account. So does a profile online (Settings, Your profile online), which is off until it is switched on: the person chooses the parts and who can see them, every profile has "Report this profile", the rules are at https://otium-library.vercel.app/rules, and deleting it removes it at once.
 
 ## Age rating questionnaire: the facts
 
 - An app that keeps lists and shows information; not a game, no violence, sexual content, gambling or drugs made by the app itself.
 - It shows posters, descriptions and trailers of published films, series and games from public catalogues, some of them for adults. Titles marked as adult are left out of charts, suggestions and searches where the catalogue marks them.
-- Trailers play in YouTube's own player. No chat, no content shared between users, no location, no purchases.
+- Trailers play in YouTube's own player. No chat, no location, no purchases.
+- From 3.7.0 on: people can show a profile to others (name, a line of up to 160 characters, a picture, titles and ratings). So the answer to "do users share content with each other" is **yes** from that version on, and the questionnaire has to be filled in again before it is submitted. There are rules, a report button on every profile, and profiles that break the rules are taken down.
 - Internet access: yes. Personal information shared with third parties: only what the user chooses to send to a site they connected, and, if they switch on online sync, a copy of their library in their own Google Drive.

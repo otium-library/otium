@@ -189,6 +189,11 @@ class Pages(unittest.TestCase):
             got = lookup._screen("movie", "9", "key")
         self.assertEqual([(m["name"], m["as"]) for m in got["makers"]], [("Ada", "Directed and wrote it"), ("Bo", "Wrote it")])
 
+    def test_a_name_that_comes_twice_is_one_face(self):
+        rows = [{"name": "David", "as": "Creator", "img": None, "key": "person-maze-1"}, {"name": "David", "as": "Creator", "img": "https://p", "key": "person-maze-1"}, {"name": "David", "as": "Executive Producer", "key": "person-maze-1"},
+                {"name": "David", "as": "Actor", "key": "person-maze-2"}, {"name": "Lisa", "as": "Phoebe"}, {"name": "Lisa", "as": "Ursula"}, {"name": ""}]
+        self.assertEqual([(f["title"], f["sub"], f["poster"]) for f in pages._faces(rows)], [("David", "Creator, Executive Producer", "https://p"), ("David", "Actor", None), ("Lisa", "Phoebe, Ursula", None)])
+
     def test_a_running_series_has_no_last_episode_yet(self):
         for status, want in (("Returning Series", None), ("Ended", 20)):
             d = {"id": 9, "name": "Show", "first_air_date": "2020-01-01", "status": status, "number_of_episodes": 20, "aggregate_credits": {"cast": [], "crew": []}}

@@ -29,8 +29,15 @@ public partial class App : Application
         if (!Alone()) { Tell.Pass(); Environment.Exit(0); return; }
         Tell.Hush();
         Environment.CurrentDirectory = Path.GetTempPath();      // whatever is started from here must not stand in the app's folder: an update could not replace it
-        try { window = new MainWindow(); if (Look.Test) { var h = WinRT.Interop.WindowNative.GetWindowHandle(window); SetWindowLongPtrW(h, -20, GetWindowLongPtrW(h, -20) | 0x08000000); window.AppWindow.Show(false); window.AppWindow.MoveInZOrderAtBottom(); } else window.Activate(); }         // a test copy stays behind what you are doing, and what you type never lands in it
+        try { window = new MainWindow(); if (Look.Test) { var h = WinRT.Interop.WindowNative.GetWindowHandle(window); SetWindowLongPtrW(h, -20, GetWindowLongPtrW(h, -20) | 0x08000000); window.AppWindow.Show(false); window.AppWindow.MoveInZOrderAtBottom(); Aside(window, h); } else window.Activate(); }         // a test copy stays behind what you are doing, and what you type never lands in it
         catch (Exception e) { Log(e.ToString()); throw; }
+    }
+    /// Windows still gives a test copy the keyboard when something in it takes the focus. It goes straight back to the window that had it.
+    static void Aside(Window w, nint h)
+    {
+        var other = GetForegroundWindow(); var look = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
+        void Back() { var now = GetForegroundWindow(); if (now != h) { if (now != 0) other = now; } else if (other != 0 && other != h) { SetForegroundWindow(other); w.AppWindow.MoveInZOrderAtBottom(); } }
+        look.Tick += (_, _) => Back(); w.Activated += (_, _) => Back(); w.Closed += (_, _) => look.Stop(); look.Start();
     }
     static Mutex? mine;
     /// One window at a time: starting it again brings the open one forward.
@@ -45,6 +52,7 @@ public partial class App : Application
     [System.Runtime.InteropServices.LibraryImport("user32.dll")][return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint h);
     [System.Runtime.InteropServices.LibraryImport("user32.dll")][return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] private static partial bool ShowWindow(nint h, int how);
     [System.Runtime.InteropServices.LibraryImport("user32.dll")][return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] private static partial bool IsIconic(nint h);
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [System.Runtime.InteropServices.LibraryImport("user32.dll")] private static partial nint GetWindowLongPtrW(nint h, int which);
     [System.Runtime.InteropServices.LibraryImport("user32.dll")] private static partial nint SetWindowLongPtrW(nint h, int which, nint to);
     public static void Log(string? what)

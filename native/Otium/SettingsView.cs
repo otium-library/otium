@@ -10,7 +10,7 @@ namespace Otium;
 /// How you like it. The parts stand at the left, one of them is open; a choice shows at once and is kept without a button to save it.
 public sealed partial class SettingsView : UserControl, IScreen
 {
-    static readonly (string Key, string Label, string Sign)[] Parts = [("profile", "Profile", "\uE77B"), ("look", "Appearance", "\uE790"), ("order", "Sections and Home", "\uE8FD"), ("general", "General", "\uE713"), ("tell", "Notifications", "\uEA8F"), ("accounts", "Accounts", "\uE71B"), ("cloud", "Online sync", "\uE753"), ("updates", "Updates", "\uE895"), ("about", "Your data and about", "\uE946")];
+    static readonly (string Key, string Label, string Sign)[] Parts = [("profile", "Profile", "\uE77B"), ("look", "Appearance", "\uE790"), ("order", "Sections and Home", "\uE8FD"), ("general", "General", "\uE713"), ("tell", "Notifications", "\uEA8F"), ("accounts", "Accounts", "\uE71B"), ("cloud", "Online sync", "\uE753"), ("public", "Your profile online", "\uE774"), ("updates", "Updates", "\uE895"), ("about", "Your data and about", "\uE946")];
     readonly ScrollViewer scroll = new() { HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false };
     readonly Grid root = new() { Background = new SolidColorBrush(Prefs.Room) }; readonly StackPanel side = new() { Spacing = 3 }, page = new() { Spacing = 40, HorizontalAlignment = HorizontalAlignment.Left }; readonly ScrollViewer strip;
     readonly TextBlock title = new() { Text = "Settings", FontFamily = Look.Poster, FontSize = 54, Margin = new(56, 62, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
@@ -24,12 +24,12 @@ public sealed partial class SettingsView : UserControl, IScreen
     {
         foreach (var (k, l, g) in Parts)
         {
-            if (k == "cloud" && !MainWindow.Now.State.Cloud) continue;
+            if (k == "cloud" && !MainWindow.Now.State.Cloud || k == "public" && !MainWindow.Now.State.Online) continue;
             var b = new RadioButton { Style = Look.Of("Side"), GroupName = "settings" + GetHashCode(), Tag = k, Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new FontIcon { Glyph = g, FontSize = 15 }, new TextBlock { Text = l } } } };
             AutomationProperties.SetName(b, l); b.Checked += (_, _) => Show(k); side.Children.Add(b);
         }
         strip = Look.Across(side); scroll.Content = page; root.Children.Add(scroll); root.Children.Add(title); root.Children.Add(strip); Content = root;
-        scroll.ViewChanged += (_, _) => Moved?.Invoke(); SizeChanged += (_, e) => Fit(e.NewSize.Width); Loaded += (_, _) => { Cloud.Told -= Drawn; Cloud.Told += Drawn; }; Unloaded += (_, _) => { look.Stop(); Cloud.Told -= Drawn; }; look.Tick += async (_, _) => { if (await Updates.Read() is { } u) Draw(u); };
+        scroll.ViewChanged += (_, _) => Moved?.Invoke(); SizeChanged += (_, e) => Fit(e.NewSize.Width); Loaded += (_, _) => { Toward(); Cloud.Told -= Drawn; Cloud.Told += Drawn; Public.Told -= Page_; Public.Told += Page_; }; Unloaded += (_, _) => { look.Stop(); Cloud.Told -= Drawn; Public.Told -= Page_; }; look.Tick += async (_, _) => { if (await Updates.Read() is { } u) Draw(u); };
         page.ChildrenTransitions = null; Fit(1400); Open(part);
     }
     public void Open(string part) { foreach (RadioButton b in side.Children) if ((string)b.Tag == part) b.IsChecked = true; }
@@ -38,8 +38,10 @@ public sealed partial class SettingsView : UserControl, IScreen
     {
         narrow = w < 1060; side.Orientation = narrow ? Orientation.Horizontal : Orientation.Vertical; foreach (RadioButton b in side.Children) ((StackPanel)b.Content).Children[0].Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         strip.Width = narrow ? double.NaN : 232; strip.HorizontalAlignment = narrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Left; strip.VerticalAlignment = VerticalAlignment.Top; strip.Margin = narrow ? new(42, 132, 0, 0) : new(42, 142, 0, 0);
-        scroll.Margin = narrow ? new(0, 180, 0, 0) : new(0); page.Margin = narrow ? new(56, 14, 56, 60) : new(336, 150, 56, 60); page.Width = Math.Clamp(w - (narrow ? 112 : 392), 300, 860);
+        scroll.Margin = narrow ? new(0, 180, 0, 0) : new(0); page.Margin = narrow ? new(56, 14, 56, 60) : new(336, 150, 56, 60); page.Width = Math.Clamp(w - (narrow ? 112 : 392), 300, 860); Toward();
     }
+    /// The row above the page is wider than a small window: the part that is open is brought to where it can be seen.
+    void Toward() { if (narrow) Look.Toward(side); }
 
     /* ------------------------------------------------ pieces every part is made of */
     static TextBlock Soft(string t) => new() { Text = t, Style = Look.Of("Soft"), FontSize = 13.5 };
@@ -67,8 +69,8 @@ public sealed partial class SettingsView : UserControl, IScreen
 
     void Show(string part)
     {
-        if (open == part) return; open = At = part; look.Stop(); page.Children.Clear(); scroll.ChangeView(null, 0, null, true); foreach (var e in part switch { "look" => Appearance(), "order" => Order(), "general" => General(), "tell" => Told(), "accounts" => Accounts(), "cloud" => Online(), "updates" => News(), "about" => About(), _ => Profile() }) page.Children.Add(e);
-        if (IsLoaded) Motion.Enter(page, 0, 14, 0, 300);
+        if (open == part) return; open = At = part; look.Stop(); page.Children.Clear(); scroll.ChangeView(null, 0, null, true); foreach (var e in part switch { "look" => Appearance(), "order" => Order(), "general" => General(), "tell" => Told(), "accounts" => Accounts(), "cloud" => Online(), "public" => Shared(), "updates" => News(), "about" => About(), _ => Profile() }) page.Children.Add(e);
+        if (IsLoaded) Motion.Enter(page, 0, 14, 0, 300); Toward();
     }
 
     /* ------------------------------------------------ profile */
@@ -221,6 +223,48 @@ public sealed partial class SettingsView : UserControl, IScreen
         parts.Children.Add(Group("Leaving",
             Line("Sign out on this PC", "Your library stays here and on your other PCs. They just no longer follow each other.", Look.Button("Sign out", "Small", () => _ = Cloud.Do("out"))),
             Line("Delete the online copy", "Your Google Drive is emptied of it, and every PC is signed out. Each keeps the library it has.", Look.Button("Delete", "Small", async () => { if (await MainWindow.Now.Sure("Delete the online copy?", "It cannot be brought back, but nothing is lost: every PC keeps its library. Your PCs no longer follow each other until you sign in again.", "Delete it")) await Cloud.Do("erase"); }))));
+    }
+
+    /* ------------------------------------------------ your profile online */
+    readonly ContentControl shared = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false }; string shownAs = "";
+    IEnumerable<UIElement> Shared() { shownAs = ""; _ = Public.Follow(); yield return shared; }
+    void Page_()
+    {
+        if (open != "public" || Public.Now is not { } d) return; var stamp = $"{d.On}{d.Waiting}{d.Problem}{d.Handle}{d.Mode}{d.Link}{d.Down}{string.Join('|', d.Apart.Select(a => a.Key))}"; if (stamp == shownAs) return; shownAs = stamp;       // a switch is not taken from under your hand
+        static StackPanel Row(params UIElement[] all) { var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; foreach (var b in all) p.Children.Add(b); return p; }
+        var parts = new StackPanel { Spacing = 40 }; shared.Content = parts; var rules = Look.Button("The rules", "Small", () => Look.Browse("https://" + d.Site.Split('/')[0] + "/rules"));
+        if (d.Waiting != "") { parts.Children.Add(Group(null, Line("Google is open in your browser", "Choose your account there. The rest goes by itself.", Row(Look.Button("Open the page again", "Small", () => Look.Browse(d.Waiting)), Look.Button("Cancel", "Small", () => _ = Public.Do(new Ask { Op = "cancel" })))))); return; }
+        if (!d.On)
+        {
+            parts.Children.Add(Group(null, Line("Show friends what you watch and play", "A page of your own that opens in any browser, with your achievements, your favourites and what you finished lately. You choose what is on it and who can open it. Nothing is online until you say so." + (d.Problem != "" ? " " + d.Problem : ""), Look.Button("Sign in with Google", "Act", () => _ = Public.Do(new Ask { Op = "signin" })))));
+            parts.Children.Add(Group("What is sent", Line("Only what you switch on", "Never your notes, your accounts, or titles you removed from your library.", null), Line("From Google, only that it is you", "Not your name, not your email address, and none of your files.", null), Line("A few rules", "They keep it a good place. A profile that breaks them is taken down.", rules))); return;
+        }
+        var leave = new List<UIElement>();
+        if (d.Down) parts.Children.Add(Group(null, Line("Your profile was taken down", "Somebody reported it, and it broke the rules. You can still delete it.", rules)));
+        else
+        {
+            var box = new TextBox { Text = d.Handle != "" ? d.Handle : d.Suggest, PlaceholderText = "your-name", MaxLength = 24, Width = 220, Style = Look.Of("Field"), IsSpellCheckEnabled = false }; AutomationProperties.SetName(box, "The end of your address");
+            async void Save() { var t = box.Text.Trim().ToLowerInvariant(); if (d.Handle == "" || t == d.Handle) return; if (!await Public.Do(new Ask { Op = "set", Name = t })) box.Text = d.Handle; }
+            box.LostFocus += (_, _) => Save(); box.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) Save(); };
+            var on = d.Parts.Where(p => p.On).Select(p => p.Key).ToHashSet();
+            async void Who(string mode)
+            {
+                if (mode == d.Mode) return; void Back() { shownAs = ""; Page_(); }
+                if (box.Text.Trim() == "" && mode != "off") { Back(); MainWindow.Now.Say("Choose an address first"); return; }
+                if (d.Mode == "off" && !await MainWindow.Now.Sure("Put your profile online?", $"{(mode == "all" ? "Everybody" : "Everybody who has your link")} will be able to see your name, the line about you, and: {string.Join(", ", d.Parts.Where(p => on.Contains(p.Key)).Select(p => p.Label.ToLower()))}. It stays up to date by itself. You can change or delete it here at any time. By going on you agree to the rules.", "Put it online")) { Back(); return; }
+                if (!await Public.Do(new Ask { Op = "set", Value = mode, Name = d.Handle == "" ? box.Text.Trim().ToLowerInvariant() : null, Kinds = [.. on] })) Back();
+            }
+            var about = d.Mode switch { "link" => "Only who has the link. It cannot be guessed, and searches do not find it.", "all" => "Everybody, and it can be found by your name.", _ => "Nobody. Nothing of yours is online." };
+            var main = new List<UIElement> { Line("Its address", d.Site, box), Line("Who can open it", about, Pills(d.Mode, Who, ("off", "Nobody"), ("link", "People with my link"), ("all", "Everybody")), true) };
+            if (d.Link != "") main.Add(Line("Your link", d.Link + (d.Problem != "" ? "\n" + d.Problem : d.When != "" ? $"\nBrought up to date {d.When}" : ""), Row(Look.Button("Copy", "Small", Public.Copy), Look.Button("Look at it", "Small", () => Look.Browse(d.Link)))));
+            parts.Children.Add(Group(null, [.. main]));
+            parts.Children.Add(Group("What is on it", [.. d.Parts.Select(p => Line(p.Label, p.Text, Switch(p.On, async o => { if (o) on.Add(p.Key); else on.Remove(p.Key); await Public.Do(new Ask { Op = "set", Kinds = [.. on] }); })))]));
+            parts.Children.Add(d.Apart.Count > 0 ? Group("Titles you keep off it", [.. d.Apart.Select(a => Line(a.Label, null, Look.Button("Put back", "Small", () => _ = Public.Apart(a.Key, a.Label, false))))]) : Group("Titles you keep off it", Line("None", "Right-click a title and choose \u201CKeep off my profile\u201D.", null)));
+            if (d.Mode == "link") leave.Add(Line("Make a new link", "The old one stops working at once.", Look.Button("New link", "Small", () => _ = Public.Do(new Ask { Op = "fresh" }))));
+        }
+        leave.Add(Line("The rules", "What may be on a profile, and how to report one.", rules)); leave.Add(Line("Sign out on this PC", "Your profile stays as it is, but this PC no longer brings it up to date.", Look.Button("Sign out", "Small", () => _ = Public.Do(new Ask { Op = "out" }))));
+        leave.Add(Line("Delete my profile", "Everything about it is removed from Otium's server at once. Your library here is not touched.", Look.Button("Delete", "Small", async () => { if (await MainWindow.Now.Sure("Delete your profile?", "The page, its address and everything on it are gone at once and cannot be brought back. Your library stays as it is.", "Delete it")) await Public.Do(new Ask { Op = "erase" }); })));
+        parts.Children.Add(Group("More", [.. leave]));
     }
 
     /* ------------------------------------------------ updates */

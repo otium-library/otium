@@ -1,0 +1,33 @@
+@font-face{font-family:Poster;src:url(barlow.ttf);font-display:swap}
+*{box-sizing:border-box;min-width:0}
+:root{color-scheme:dark;--ground:#0e0e11;--up:#1c1c22;--soft:#a9a7a2;--gold:#ffb454}
+body{margin:0;background:var(--ground);color:#f6f5f2;font:16px/1.55 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+main{max-width:1240px;margin:auto}
+h1,dd,.drawn,.face text{font-family:Poster,"Arial Narrow",sans-serif;font-weight:600;line-height:1.05}
+h1,h2,p,dl,dd,ul{margin:0;padding:0}
+a{color:inherit}:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+header{position:relative;padding:260px 40px 0}
+header:not(:has(.back)){padding-top:72px}
+.back{position:absolute;top:0;left:50%;translate:-50%;width:100vw;height:430px;object-fit:cover;object-position:50% 25%;z-index:-1;-webkit-mask:linear-gradient(#000d,#000a 45%,#0000);mask:linear-gradient(#000d,#000a 45%,#0000)}
+.who{display:flex;gap:24px;align-items:flex-end}.who p{margin-top:6px;color:#dcdad5;overflow-wrap:anywhere;max-width:60ch}
+h1{font-size:clamp(40px,6vw,64px);overflow-wrap:anywhere}
+.face{width:116px;height:116px;border-radius:50%;flex:none;object-fit:cover}
+dl{display:flex;flex-wrap:wrap;gap:18px 48px;padding:36px 40px 0}dl div{display:flex;flex-direction:column-reverse}dt{color:var(--soft);font-size:14px}dd{font-size:46px}
+section{padding-top:40px}h2{font-size:19px;font-weight:600;padding:0 40px}
+.row{display:flex;gap:16px;overflow-x:auto;list-style:none;padding:14px 40px 12px;scrollbar-width:thin;scrollbar-color:#3a3a42 transparent}
+.row li{flex:none}.tile{display:block;width:148px;text-decoration:none}.tile>img,.drawn{width:148px;height:222px;object-fit:cover;border-radius:8px;display:block;background:var(--up)}
+.drawn{padding:14px 12px;font-size:24px;overflow:hidden}
+.tile b{display:block;margin-top:9px;font-size:14.5px;font-weight:600;line-height:1.35}small{display:block;color:var(--soft);font-size:13px;line-height:1.45}
+a.tile:hover b,a.feat:hover b{text-decoration:underline;text-underline-offset:3px}
+.feat{display:grid;grid-template-columns:68px 1fr;gap:16px;align-items:center;width:350px;height:100%;padding:12px 16px 12px 12px;border-radius:10px;background:var(--up);text-decoration:none}
+.feat img,.feat .drawn{width:68px;height:100px;border-radius:6px;object-fit:cover}.feat .drawn{font-size:14px;padding:6px;background:#2a2a32}.feat b{font-weight:600;line-height:1.35;display:block}
+progress{appearance:none;display:block;width:100%;height:5px;margin:9px 0 6px;border:0;border-radius:3px;background:#3a3a42;overflow:hidden}
+progress::-webkit-progress-bar{background:#3a3a42}progress::-webkit-progress-value{background:var(--gold)}progress::-moz-progress-bar{background:var(--gold)}
+.none{padding:48px 40px;color:var(--soft)}
+footer{max-width:1240px;margin:72px auto 0;padding:26px 40px 48px;border-top:1px solid #26262d;color:var(--soft);font-size:14px;display:grid;gap:8px}footer p+p a{margin-right:16px}.small{font-size:13px;color:var(--soft)}
+.plain{max-width:640px;padding:12vh 24px 60px;display:grid;gap:18px}.plain h1{font-size:44px}.plain h2{padding:0;margin-top:12px}.plain ul{padding-left:20px}
+form{display:grid;gap:18px;justify-items:start}fieldset{border:0;padding:0;margin:0;display:grid;gap:4px}legend{font-weight:600;margin-bottom:6px}
+label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}.wide{display:grid;gap:8px;width:100%}input[type=radio]{accent-color:var(--gold);width:18px;height:18px}
+textarea,input[type=password]{width:100%;font:inherit;color:inherit;background:var(--up);border:1px solid #6d6d78;border-radius:8px;padding:10px 12px}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 24px;border:0;border-radius:22px;background:var(--gold);color:#17120a;cursor:pointer}article{border-top:1px solid #26262d;padding-top:14px;display:grid;gap:8px}article form{display:flex}
+@media(max-width:640px){header{padding:180px 20px 0}.back{height:320px}.who{gap:16px}.face{width:84px;height:84px}h2,dl,.row,.none,footer{padding-left:20px;padding-right:20px}.feat{width:300px}.tile,.tile>img,.tile .drawn{width:128px}.tile>img,.tile .drawn{height:192px}}

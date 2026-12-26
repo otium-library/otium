@@ -80,7 +80,7 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         if (Environment.GetEnvironmentVariable("EH_AUDIT") is { } where) { Home(); await Tour(where); return; }
 #endif
-        Home(); Updates.Begin(); _ = Watch(false); _ = Attention(); Tell.Begin(); if (State.Cloud) _ = Cloud.Follow();
+        Home(); Updates.Begin(); _ = Watch(false); _ = Attention(); Tell.Begin(); if (State.Cloud) _ = Cloud.Follow(); if (State.Online) _ = Public.Follow();
     }
     public async Task Refresh()
     {

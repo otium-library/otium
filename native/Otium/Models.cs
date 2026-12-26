@@ -171,7 +171,7 @@ public sealed class Pulse { public string? Gifts { get; set; } public string? Er
 public sealed class AppState
 {
     public string Name { get; set; } = ""; public List<string> Kinds { get; set; } = []; public string Img { get; set; } = ""; public string Version { get; set; } = "";
-    public int Count { get; set; } public bool Fresh { get; set; } public bool Busy { get; set; } public bool Building { get; set; } public int Bad { get; set; } public int Todo { get; set; } public int News { get; set; } public bool Cloud { get; set; } public string Home { get; set; } = ""; public string Mended { get; set; } = "";
+    public int Count { get; set; } public bool Fresh { get; set; } public bool Busy { get; set; } public bool Building { get; set; } public int Bad { get; set; } public int Todo { get; set; } public int News { get; set; } public bool Cloud { get; set; } public bool Online { get; set; } public string Home { get; set; } = ""; public string Mended { get; set; } = "";
     public string Bio { get; set; } = ""; public string Pic { get; set; } = ""; public string Banner { get; set; } = "auto"; public LookData Look { get; set; } = new(); public List<HomeRow> Rows { get; set; } = [];
 }
 /// What was chosen in Settings. The engine keeps it and sees to it that every value is a good one.
@@ -271,6 +271,13 @@ public sealed class CloudData
     public bool Offered { get; set; } public bool On { get; set; } public string Email { get; set; } = ""; public string Waiting { get; set; } = ""; public bool Busy { get; set; } public string Problem { get; set; } = ""; public int Rev { get; set; }
     public string When { get; set; } = ""; public List<Choice> Pcs { get; set; } = []; public string? Error { get; set; }
 }
+/// Your profile online: the address, who may open it, and what is on it.
+public sealed class PublicData
+{
+    public bool Offered { get; set; } public bool On { get; set; } public string Waiting { get; set; } = ""; public bool Busy { get; set; } public string Problem { get; set; } = ""; public string Handle { get; set; } = ""; public string Suggest { get; set; } = "";
+    public string Mode { get; set; } = "off"; public string Link { get; set; } = ""; public bool Down { get; set; } public string Site { get; set; } = ""; public string When { get; set; } = ""; public List<PublicPart> Parts { get; set; } = []; public List<PublicPart> Apart { get; set; } = []; public string? Error { get; set; }
+}
+public sealed class PublicPart { public string Key { get; set; } = ""; public string Label { get; set; } = ""; public string Text { get; set; } = ""; public bool On { get; set; } }
 public sealed class AccountsData { public List<Account> Accounts { get; set; } = []; public string? Error { get; set; } }
 /// The Lounge ("fun" in the settings): what can be played with, and what came of it so far.
 public sealed class FunData
@@ -316,5 +323,5 @@ public sealed class Ask
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)),
- JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
+ JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
 public sealed partial class Wire : JsonSerializerContext { }

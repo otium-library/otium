@@ -287,7 +287,15 @@ def card(key):
 
 
 def _faces(rows):
-    return [{"title": c["name"], "sub": c.get("as") or "", "poster": c.get("img"), "key": c.get("key")} for c in rows or [] if c.get("name")]
+    """Everybody once, with all they did: the catalogues give a line for every job and every part somebody played."""
+    out = {}
+    for c in rows or []:
+        if c.get("name"):
+            f = out.setdefault(c.get("key") or c["name"], {"title": c["name"], "sub": [], "poster": c.get("img"), "key": c.get("key")})
+            f["poster"] = f["poster"] or c.get("img")
+            if c.get("as") and c["as"] not in f["sub"]:
+                f["sub"].append(c["as"])
+    return [{**f, "sub": ", ".join(f["sub"][:3])} for f in out.values()]
 
 
 def _shots(rows):

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.0-beta.1
+- Your profile online, if you want one: a page with your achievements, favourites, numbers and what you finished lately, at an address of your own that opens in any browser. It is in Settings, "Your profile online", and "Share" on your profile leads there.
+- You decide what is on it, part by part, and whether everybody can open it or only people with your link. It is off until you switch it on. "Keep off my profile" in the menu of a title leaves that one out.
+- It keeps itself up to date while it is on. Switching it off empties it, and one button deletes it for good.
+- Signing in is with Google, which only confirms that it is you. Otium learns neither your name nor your email address from it.
+- In a small window, the season you are in and the part of Settings that is open are scrolled to where you see them. They could be hidden beyond the edge.
+- Somebody who did two jobs on a series is shown once, with both.
+- The count of your Steam achievements is right without a Steam key too. It could be too low before.
+
 ## 3.6.0-beta.1
 - Free games are there when they are given away. Otium asks Epic again the minute a game changes, and keeps asking while a mystery game has no name yet. It used to look about twice a day unless notifications were on, so a revealed game stayed hidden for hours.
 - "Free to keep" has a button that switches notifications on, says until what time a game is free, and stands higher on Home.

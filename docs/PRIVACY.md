@@ -1,10 +1,12 @@
 # Privacy policy for Otium
 
-Last changed: 26 December 2026 (from version 3.6.0). This applies to Otium for Windows, both from the Microsoft Store and from the installer on GitHub.
+Last changed: 26 December 2026 (from version 3.7.0). This applies to Otium for Windows, both from the Microsoft Store and from the installer on GitHub.
 
 ## In short
 
-Otium has no account of its own, and your library is not on any server of ours. Its developer receives nothing about you: not who you are, no lists, no usage statistics, no crash reports. One small web service of Otium looks up games; what it is sent is described below. There are no advertisements and no trackers.
+Otium needs no account, and your library is not on any server of ours. There are no usage statistics, no crash reports, no advertisements and no trackers. One small web service of Otium looks up games; what it is sent is described below.
+
+There is one exception, and it is off until you switch it on: **your profile online**. If you make one, the parts of your library you choose are kept on Otium's service, so that other people can see them. [What that means](#your-profile-online) has a part of its own.
 
 ## What Otium keeps, and where
 
@@ -30,18 +32,45 @@ Otium talks directly to the services below, over the internet, to do what you as
 - **Sending changes:** only for a site where you switch it on, your ratings and list changes are sent to that site.
 - **Notifications:** off until you switch them on. The services above are then asked, now and then, about titles on your list, the artists you play most, and what is given away. The comparing is done on your PC, and the messages are shown by Windows on your PC; no message goes through a server of Otium.
 - **Online sync:** off until you sign in with Google under **Settings**, **Online sync**. Otium then keeps a copy of your library, ratings, notes, plans, diary, settings, your profile picture and banner, covers of your own, and the name of each PC, in a hidden folder of your own Google Drive, so your other PCs can read it. Otium asks Google for access to that one folder for your email address, which it only shows to you and keeps on your PC, and for your name and photo, which become your name and picture in Otium if you have none there yet. It cannot see any other file in your Drive. Sign-ins, keys and the names of your accounts on other sites are never put there. **Delete the online copy** in the same place empties the folder and gives the permission back. Nobody but you and Google, which stores your Drive, has this copy, and it is used for nothing else.
+- **Your profile online:** off until you sign in for it, choose an address and switch it on. See the next part.
 - **Trailers:** played by YouTube's own player, or by Steam. YouTube may set cookies in the player.
 - **New versions:** the copy from the installer asks GitHub whether there is a newer version. The copy from the Microsoft Store does not; the Store updates it.
 
 Links you open go to your browser or to the app they belong to.
 
+## Your profile online
+
+A profile is a page with what you watch, play, read and hear, at an address you can send to a friend. Nothing of it exists until you make it under **Settings**, **Your profile online**.
+
+**Signing in.** You sign in on Google's own page. Otium asks Google for one thing: the number of your account, so that the profile is yours on every PC and nobody else can change it. It does not ask for your name, your email address or your files. The number itself is not kept either. The service turns it into a code with a secret of its own, and that code cannot be turned back into the number.
+
+**Who can see it.** You choose one of two: only people who have your link, or everybody. With "everybody" the profile can also be found by its address and its name, and by search engines. A link can be replaced by a new one at any time; the old one then stops working.
+
+**What is kept on the service,** for as long as the profile is on:
+
+- the address you chose, the name and the line about you from your profile in Otium, and your picture, if you show it. Details a camera writes into a photo, such as the place, are taken out before it is sent
+- the parts you switched on, and only those: a few numbers, your game achievements, your favourites with your ratings, what you finished lately with the day, and what you plan. Each part has at most 24 titles
+- when it was last changed, and a scrambled form of the key each of your PCs signs in with
+
+**What is never sent:** your notes, your email address, the names of your accounts on other sites, titles you removed, titles you chose to keep off the profile, titles marked as adult, and games that are private on Steam.
+
+**Keeping it up to date.** While it is on, Otium sends the page again when something on it has changed.
+
+**Taking it back.** Switching a part off removes that part from the service. Switching the profile off empties it; only the address and your choices stay, so that it is still yours. **Delete my profile** removes everything about it from the database at once, and signs out all your PCs. If a profile was taken down because of the [rules](https://otium-library.vercel.app/rules), only that fact stays, with the code. The company that runs the database may hold deleted data in its own short-term backups for some days. What others have already seen or copied cannot be called back.
+
+**Who looks after it.** The service runs at Vercel and its database at Neon, a part of Databricks, both on our behalf ([Vercel's privacy policy](https://vercel.com/legal/privacy-policy), [Neon's](https://neon.com/privacy-policy)). Nobody is sold or given anything, and it is used for nothing but showing your profile.
+
+**People who look at a profile** need no account. The page has no scripts, no cookies and no counter. Its covers come straight from the sites they belong to, such as TMDB or Steam, which see the internet address of the visitor as with any picture on the web, but not which page it was on.
+
+**Reports.** Everybody can report a profile. The reason and the words typed there are kept until the report has been dealt with; who sent it is not.
+
 ## Removing everything
 
-The Microsoft Store copy: uninstalling Otium removes its folder and everything in it. The copy from the installer: tick the box to remove your library when you uninstall, or delete the folder yourself. What you sent to another site stays there until you remove it on that site.
+The Microsoft Store copy: uninstalling Otium removes its folder and everything in it. The copy from the installer: tick the box to remove your library when you uninstall, or delete the folder yourself. What you sent to another site stays there until you remove it on that site. If you have a profile online, delete it in Otium **before** you uninstall. If Otium is already gone, install it again and sign in with the same Google account.
 
 ## Children
 
-Otium is not directed at children under 13 and collects no information from anyone.
+Otium is not directed at children under 13. A profile online is only for people of 13 and older, or older still where their country asks for it.
 
 ## Questions and changes
 

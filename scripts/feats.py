@@ -82,21 +82,21 @@ def _counts(key, sid, app):
 
 
 def _here(ids, app):
-    """What the Steam app on this PC has noted: (how many there are, the ones it names)."""
-    total, feats = 0, {}
+    """What the Steam app on this PC has noted: (how many there are, how many you have, the ones it names). It names at most twelve of yours."""
+    total, got, feats = 0, 0, {}
     for i in ids:
         try:
             doc = json.loads((C.STEAM_DIR / "userdata" / i / "config" / "librarycache" / f"{app}.json").read_text("utf-8"))
             d = next((v.get("data") or {} for k, v in doc if k == "achievements"), {})
         except (OSError, ValueError, TypeError, AttributeError):
             continue
-        total = max(total, d.get("nTotal") or 0)
+        total, got = max(total, d.get("nTotal") or 0), max(got, d.get("nAchieved") or 0)
         for a in (a for part in ("vecHighlight", "vecUnachieved", "vecAchievedHidden") for a in d.get(part) or []):
             was = feats.get(a["strID"])
             if not was or a.get("bAchieved") and not was["done"]:
                 feats[a["strID"]] = {"k": a["strID"], "title": a.get("strName"), "text": a.get("strDescription"), "icon": a.get("strImage"), "hidden": bool(a.get("bHidden")), "done": bool(a.get("bAchieved")),
                                      "at": a.get("rtUnlocked") or 0, "share": round(a.get("flAchieved") or 0, 1), "now": a.get("flCurrentProgress") or 0, "max": a.get("flMaxProgress") or 0}
-    return total, feats
+    return total, got, feats
 
 
 def when(ts):
@@ -155,7 +155,7 @@ def page(q, lib):
     with ThreadPoolExecutor(4) as ex:
         got = list(ex.map(lambda j: _kept(app, j[0], j[1][0], j[1][1] or None, quick), jobs.items()))
     (names, _), (shares, _), (mine, failed), (counts, _) = got
-    total, here = _here(ids, app)
+    total, got_here, here = _here(ids, app)
     unsure = mine is None and not total                 # nobody could say what you have: that is not the same as nothing
     names, shares, mine, counts = names or {}, shares or {}, mine or {}, counts or {}
 
@@ -199,5 +199,5 @@ def page(q, lib):
         note = "This game is marked as private on Steam, so Steam does not say what you have in it."
     elif failed and total:
         note = "Steam did not answer just now." + ("" if unsure else " This is what was known last.")
-    return {"done": len(done), "total": total, "unsure": unsure and bool(total), "average": round(sum(known.values()) / 100) if total and len(known) >= total else 0, "hidden": len(left) - len(open_),
+    return {"done": min(max(len(done), got_here), total), "total": total, "unsure": unsure and bool(total), "average": round(sum(known.values()) / 100) if total and len(known) >= total else 0, "hidden": len(left) - len(open_),
             "facts": [{"value": a, "label": b} for a, b in facts], "stats": stats, "feats": [put(f) for f in done + open_], "note": note.strip()}
