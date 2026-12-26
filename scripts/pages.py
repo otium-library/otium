@@ -14,6 +14,7 @@ import me
 import people
 import prefs
 import radar
+import recent
 import shelves as S
 import tunes
 import world as W
@@ -198,16 +199,27 @@ def _face(c):
     return S._clean({"key": c["key"], "kind": c["medium"], "title": c["title"], "sub": c["sub"], "poster": S.images.small(c.get("poster"))})
 
 
+def _opened(lib, kind):
+    """What was opened from the search lately, as it is now: with your own rating once it is yours."""
+    by_id, have, tiles = {i["id"]: i for i in lib["items"] if not i.get("hidden")}, W.Have(lib), []
+    for o in recent.load()["opened"]:
+        c = o.get("card")
+        it = by_id.get(o.get("id") or (have.find(c) if c else None))
+        if (it or c) and kind in (None, (it or c)["medium"]):
+            tiles.append(S.from_item(it) if it else S.from_card(c))
+    return S.row("Lately opened from the search", "", "tall", tiles)
+
+
 def search(q, cards=lambda: []):
     """What you have first, then every catalogue, a row for each kind. Asked again while `more` is true."""
     text, kind = (q.get("q") or "").strip()[:80], q.get("kind") if q.get("kind") in (*W.KINDS, "person") else None
     lib = library()
     if len(text) < 2:           # nothing typed yet: every genre of every kind, one tap from its list
         if kind == "person":
-            return {"q": text, "rows": [{"title": name, "shape": "round", "tiles": [_face(c) for c in who]} for name, who in catalog.faces(tmdb_key()) if who], "more": False}
+            return {"q": text, "recent": recent.words(), "rows": [{"title": name, "shape": "round", "tiles": [_face(c) for c in who]} for name, who in catalog.faces(tmdb_key()) if who], "more": False}
         p = S.Page(lib, cards(), {}, {})
         rows = [S.row(f"{S.NAMES[k]} by genre", "", "chip", p.chips(k), n=30) for k in ([kind] if kind else ORDER)]
-        return {"q": text, "rows": [r for r in rows if r], "more": False}
+        return {"q": text, "recent": recent.words(), "rows": [r for r in [_opened(lib, kind), *rows] if r], "more": False}
     by_id, taste, words = {i["id"]: i for i in lib["items"]}, None, W.norm_title(text).split()
     own = [i for i in lib["items"] if not i.get("hidden") and (kind is None or i["medium"] == kind) and all(w in W.norm_title(i["title"]) + " " + W.norm_title(i.get("creator") or "") for w in words)] if words else []
     own.sort(key=lambda i: (not W.norm_title(i["title"]).startswith(W.norm_title(text)), i["medium"] == "music", i["title"]))

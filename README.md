@@ -160,14 +160,16 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 - One search that asks many catalogues at once, for titles, people, artists and albums
 - Browse by genre, or by language: 34 of them, those spoken where you are first
 - Suggestions from outside your library, and lists of the best and the most popular
-- What is coming up, and games that are given away
+- What is coming up, and games that are given away, checked again the minute Epic changes them
+- Your recent searches, and what you opened from them
+- Mobile games too: what is popular on phones, and news of the games you follow, such as Clash Royale and Clash of Clans
 
 **The Lounge**
 - A shuffle through your plan, or through what you do not know yet, by kind, genre and mood
 - Three small games: two titles meet, a scene that gets clearer, a song one second at a time
 
 **Notifications, if you want them**
-- Games given away, sales on your wishlist, new episodes, release days, titles you can now watch at home, sequels of what you liked, new albums and milestones
+- Games given away, sales on your wishlist, new episodes, release days, updates of games you follow, titles you can now watch at home, sequels of what you liked, new albums and milestones
 - Off until you switch them on, each kind by itself, quiet at night, never twice
 
 **On several PCs, if you want it**
@@ -401,6 +403,7 @@ otium/
 | `art.py`, `facts.py`, `images.py`, `covers.py` | Covers and facts a site left out, and covers of your choice |
 | `shelves.py`, `pages.py`, `world.py`, `radar.py` | What the screens show, the suggestions, and what is coming |
 | `fun.py`, `tunes.py` | The Lounge, and what kind of music an artist makes |
+| `patches.py`, `recent.py` | News of the games you follow, and your recent searches |
 | `notices.py` | What is worth telling you, and when |
 | `cloud.py`, `vault.py`, `updates.py`, `prefs.py`, `me.py` | Online sync, locked sign-ins, new versions, your settings, and your plans and history |
 

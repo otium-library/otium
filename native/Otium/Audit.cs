@@ -25,7 +25,7 @@ public sealed partial class MainWindow
         if (Environment.GetEnvironmentVariable("EH_AUDIT_SIZE")?.Split('x') is [var w, var h]) { var k = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0; AppWindow.Resize(new((int)(int.Parse(w) * k), (int)(int.Parse(h) * k))); }
         async Task Part(string name, Func<Task> go) { if (only is not null && !only.Contains(name)) return; try { await go(); } catch (Exception e) { Note("broke", name, name + ": " + e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("MainWindow"))?.Trim()); } }
         async Task Clean() { foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)) p.IsOpen = false; Shut(); while (past.Count > 0) Back(); await Task.Delay(500); }
-        async Task Find(string q) { Push(() => new SearchView("")); await Task.Delay(700); Under<TextBox>(view!).First().Text = q; await Task.Delay(12000); }
+        async Task Find(string q) { Push(() => new SearchView("")); await Task.Delay(700); ((SearchView)view!).Box.Text = q; await Task.Delay(12000); }
         await Task.Delay(4000);
         // A tour that finds nothing must prove that it can: one button is spoiled on purpose, and that has to be noticed.
         Say("Spoiled on purpose", () => Task.CompletedTask, "Cannot be read"); var ink = ToastButton.Foreground; ToastButton.Foreground = Toast.Background; await Task.Delay(900); await Look_("self"); ToastButton.Foreground = ink; Quiet(); await Task.Delay(400);

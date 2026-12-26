@@ -7,6 +7,7 @@
       <Button x:Name="BackButton" Style="{StaticResource Icon}" Content="&#xE72B;" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnBack" AutomationProperties.Name="Back" ToolTipService.ToolTip="Back (Esc)" Visibility="Collapsed"/>
       <Button x:Name="Brand" Style="{StaticResource Item}" Height="36" Padding="8,0" Margin="48,0,0,0" CornerRadius="18" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnBrand" SizeChanged="OnBar" AutomationProperties.Name="Otium, to the start" ToolTipService.ToolTip="To the start"/>
       <Grid x:Name="Middle" HorizontalAlignment="Left" VerticalAlignment="Center"><Grid x:Name="Glow" IsHitTestVisible="False"/><StackPanel x:Name="Tabs" Orientation="Horizontal" SizeChanged="OnTabs"/></Grid>
+      <Grid x:Name="Asking" Margin="56,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
       <StackPanel x:Name="Tools" Orientation="Horizontal" Spacing="12" Margin="0,0,152,0" HorizontalAlignment="Right" VerticalAlignment="Center">
         <Button x:Name="SearchButton" Style="{StaticResource Act}" Height="32" Padding="0" CornerRadius="16" HorizontalContentAlignment="Stretch" FontSize="13.5" FontWeight="Normal" Click="OnSearch" AutomationProperties.Name="Search" ToolTipService.ToolTip="Search everything (Ctrl+F)">
           <Grid ColumnSpacing="9"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

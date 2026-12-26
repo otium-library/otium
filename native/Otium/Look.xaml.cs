@@ -158,6 +158,12 @@ public sealed partial class Look : ResourceDictionary
     void OnReady(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs e) => Ready(sender, e);
     void OnGone(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs e) => Gone(sender, e);
 
+    /// Switched on where it is missed, with the way to the choices.
+    async void OnBell(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).Tag is not Row { Bell: true } r) return; r.Rung(); await Tell.Switch(true);
+        MainWindow.Now.Say(Tell.Blocked ? "Notifications are on in Otium, but Windows keeps them back" : "Notifications are on", () => { MainWindow.Now.Settings("tell"); return Task.CompletedTask; }, "Choose");
+    }
     void OnMore(object sender, RoutedEventArgs e) { if (((FrameworkElement)sender).Tag is Row { More: { } q }) MainWindow.Now.List(q); }
     static ScrollViewer? Strip(DependencyObject button)
     {

@@ -36,10 +36,12 @@ import episodes  # noqa: E402
 import lookup  # noqa: E402
 import me  # noqa: E402
 import notices  # noqa: E402
+import patches  # noqa: E402
 import outbox  # noqa: E402
 import pages  # noqa: E402
 import prefs  # noqa: E402
 import radar  # noqa: E402
+import recent  # noqa: E402
 import shelves  # noqa: E402
 import sync  # noqa: E402
 import updates  # noqa: E402
@@ -104,6 +106,39 @@ def world_page():
 TOPS = {"at": 0.0}
 
 
+def stirred():
+    """Changes when a gift or a piece of news has come: the window looks at it every minute."""
+    return radar.gifts() + "#" + patches.stamp()
+
+
+def _game(q):
+    """The game a page is about: (name, numbers, cover), from the library or a catalogue."""
+    it = next((i for i in library()["items"] if i["id"] == q.get("id")), None) if q.get("id") else None
+    c = it or pages.card(q.get("key"))
+    if not c or c["medium"] != "game":
+        return None
+    app = (c.get("ids") or {}).get("steam") or (c.get("extra") or {}).get("steam_app")
+    return c["title"], {"steam": str(app)} if app else {}, c.get("poster")
+
+
+def game_news(q):
+    """What a game has said lately, and whether its news can be followed."""
+    g = _game(q)
+    if not g:
+        return {"can": False}
+    try:
+        src, rows = patches.news(g[0], g[1])
+    except RuntimeError:
+        src, rows = None, []
+    on = world.norm_title(g[0]) in patches.followed()
+    return {"can": bool(src) or on, "on": on, "row": shelves.row("Its latest news", "", "wide", [patches.tile(n, own=True) for n in rows], n=12)}
+
+
+def follow_news(b):
+    g = _game(b)
+    return patches.follow(*g[:2], bool(b.get("on")), g[2]) if g else {"error": "This game could not be read just now. Try again."}
+
+
 def shelf_page(q):
     """One section of the desktop app, ready to draw."""
     mode = q.get("mode") if q.get("mode") in shelves.MODES else "home"
@@ -115,7 +150,11 @@ def shelf_page(q):
         threading.Thread(target=catalog.refresh_tops, args=(pages.tmdb_key(),), daemon=True).start()
     cfg = load_config()
     mine = prefs.look(cfg)
-    return {"mode": mode, **shelves.build(mode, library(), w["cards"], w["daily"], load_json(radar.FILE, {}) or {}, me.turned_down(w["me"]), prefs.kinds(cfg), mine["rows"], mine["off"]), "building": w["building"]}
+    got = shelves.build(mode, library(), w["cards"], w["daily"], load_json(radar.FILE, {}) or {}, me.turned_down(w["me"]), prefs.kinds(cfg), mine["rows"], mine["off"])
+    for r in got["rows"]:
+        if r["title"] == "Free to keep" and not prefs.tell(cfg)["on"]:      # who does not hear about them is offered it right there
+            r["bell"] = True
+    return {"mode": mode, **got, "building": w["building"], "gifts": stirred()}
 
 
 FOUND_ALONE = ("manual", "history", "steam_local", "steam_wishlist", "epic")      # there without anybody connecting anything
@@ -221,9 +260,9 @@ def set_look(b):
 
 READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: pages.search(q, lambda: world.read(library(), me.load())), "/api/profile": lambda q: pages.profile(accounts.overview()),
         "/api/accounts": lambda q: {"accounts": accounts.overview()}, "/api/preview": lambda q: {"url": lookup.preview(q["id"])}, "/api/episodes": lambda q: episodes.page(q, pages.tmdb_key()), "/api/feats": lambda q: feats.page(q, library()), "/api/known": pages.known, "/api/covers": pages.cover_page, "/api/also": pages.also, "/api/fun": lambda q: fun.front(library(), prefs.kinds()), "/api/spin": fun_spin, "/api/duel": lambda q: fun.duel(q, library(), prefs.kinds()),
-        "/api/quiz": lambda q: fun.quiz(q, library(), prefs.kinds(), pages.tmdb_key()), "/api/songs": lambda q: fun.songs(q, library()), "/api/update": updates.page, "/api/outbox": outbox.page, "/api/notices": notices.page, "/api/cloud": cloud.page,
+        "/api/quiz": lambda q: fun.quiz(q, library(), prefs.kinds(), pages.tmdb_key()), "/api/songs": lambda q: fun.songs(q, library()), "/api/update": updates.page, "/api/pulse": lambda q: {"gifts": stirred()}, "/api/news": game_news, "/api/outbox": outbox.page, "/api/notices": notices.page, "/api/cloud": cloud.page,
         "/api/logo": lambda q: {"url": shelves.logo(q["key"], (load_config().get("tmdb") or {}).get("api_key"))}}
-WRITE = {"/api/do": do_title, "/api/love": love, "/api/profile": set_profile, "/api/look": set_look, "/api/send": send_again, "/api/cover": pages.choose_cover, "/api/fun": fun.keep, "/api/outbox": outbox.act, "/api/notices": notices.act, "/api/cloud": lambda b: cloud.act(b, PORT),
+WRITE = {"/api/do": do_title, "/api/follow": follow_news, "/api/recent": lambda b: recent.act(b, pages.card), "/api/love": love, "/api/profile": set_profile, "/api/look": set_look, "/api/send": send_again, "/api/cover": pages.choose_cover, "/api/fun": fun.keep, "/api/outbox": outbox.act, "/api/notices": notices.act, "/api/cloud": lambda b: cloud.act(b, PORT),
          "/api/connect": lambda b: accounts.connect(b.get("service"), b.get("value"), first_update), "/api/disconnect": lambda b: accounts.disconnect(b.get("service")),
          "/api/file": lambda b: accounts.take_file(b.get("service"), b.get("path") or "", first_update), "/api/signin": lambda b: accounts.signin_begin(b.get("service"), PORT),
          "/api/signin-end": lambda b: cloud.end(b) if b.get("service") == "google" else accounts.signin_end(b.get("service"), b, first_update), "/api/fetch": lambda b: accounts.fetch(b.get("service"), first_update), "/api/cancel": lambda b: accounts.cancel(b.get("service")), "/api/refresh": lambda b: accounts.refresh(b.get("service"), first_update), "/api/sending": lambda b: accounts.set_sending(b.get("service"), bool(b.get("on"))),
@@ -712,6 +751,9 @@ def main():
         threading.Thread(target=cloud.keep_up, args=(LEAVING,), daemon=True).start()
     if not notices.CLOSED:
         threading.Timer(4, lambda: (world.stale() and world.refresh_async(), radar.stale() and radar.refresh_async())).start()
+        if not os.environ.get("EH_NO_AUTOSYNC"):
+            threading.Thread(target=radar.keep_gifts, daemon=True).start()
+            threading.Thread(target=patches.keep, daemon=True).start()
     srv = Server(("127.0.0.1", PORT), Handler)
     follow_parent(srv)
     url = f"http://127.0.0.1:{PORT}"

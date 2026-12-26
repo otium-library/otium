@@ -22,7 +22,10 @@ public static partial class Tell
     static string Note => Path.Combine(Place.Home, "asked.txt");
 
     /* ------------------------------------------------ while the window is open */
-    static DispatcherTimer? watch; static bool on, busy; static EventWaitHandle? knock;
+    /// What was given away when a screen last showed it. The engine asks the shops by the clock; here it is only noticed, and shown and told at once.
+    public static string? Gifts;
+    public static bool On => on;
+    static DispatcherTimer? watch, pulse; static bool on, busy; static EventWaitHandle? knock;
     public static string? Asked;
     [GeneratedRegex(@"^otium[a-z0-9-]*:/*notice/([0-9a-f]{12}|all)/?$")] private static partial Regex Address();
     /// The only thing an address may ask for is one of Otium's own messages.
@@ -33,6 +36,11 @@ public static partial class Tell
         var ui = MainWindow.Now.DispatcherQueue; knock = new(false, EventResetMode.AutoReset, "Otium-ask-" + Place.Port);
         ThreadPool.RegisterWaitForSingleObject(knock, (_, _) => ui.TryEnqueue(() => { try { var id = File.ReadAllText(Note); File.Delete(Note); if (Known($"otium:notice/{id}") is { } one) _ = Open(one); } catch (IOException) { } }), null, Timeout.Infinite, false);
         watch = new() { Interval = TimeSpan.FromMinutes(30) }; watch.Tick += (_, _) => _ = Check(); if (Asked is { } first) { Asked = null; _ = Open(first); }
+        pulse = new() { Interval = TimeSpan.FromSeconds(45) }; pulse.Tick += async (_, _) =>
+        {
+            if (await Engine.Get("pulse", Wire.Default.Pulse) is not { Gifts: { } now } || Gifts is null || now == Gifts) return;
+            Gifts = now; MainWindow.Now.Changed(); await Check();
+        }; pulse.Start();
         if (await Engine.Get("notices", Wire.Default.NoticeData) is not { Error: null } d) return; on = d.Tell.On; if (!on) return;
         Register(); if (d.Tell.Closed) _ = Always(true); watch.Start(); await Task.Delay(TimeSpan.FromSeconds(20)); await Check();
     }
@@ -111,7 +119,13 @@ public static partial class Tell
         catch (Exception e) { App.Log("message: " + e.Message); }
     }
 
-    /// Windows starts Otium every four hours for a moment. A task of this user, without special rights.
+    /// A few minutes after Epic changes its gift, which is at 11 in New York, wherever this PC is.
+    static DateTime Epic()
+    {
+        var there = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time"); var day = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, there).Date.AddHours(11).AddMinutes(4);
+        var at = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(day, DateTimeKind.Unspecified), there, TimeZoneInfo.Local); return at > DateTime.Now ? at : at.AddDays(1);
+    }
+    /// Windows starts Otium every four hours, and when Epic changes its gift, for a moment. A task of this user, without special rights.
     public static async Task<bool> Always(bool to)
     {
         if (Place.Store) return false; if (dry) return true;
@@ -123,7 +137,7 @@ public static partial class Tell
                 <?xml version="1.0" encoding="UTF-16"?>
                 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
                   <RegistrationInfo><Author>Otium</Author><Description>Looks for news while Otium is closed. Switch it off in Otium under Settings, Notifications.</Description></RegistrationInfo>
-                  <Triggers><TimeTrigger><StartBoundary>{DateTime.Now.AddHours(1):yyyy-MM-ddTHH:mm:ss}</StartBoundary><Repetition><Interval>PT4H</Interval></Repetition></TimeTrigger></Triggers>
+                  <Triggers><TimeTrigger><StartBoundary>{DateTime.Now.AddHours(1):yyyy-MM-ddTHH:mm:ss}</StartBoundary><Repetition><Interval>PT4H</Interval></Repetition></TimeTrigger><CalendarTrigger><StartBoundary>{Epic():yyyy-MM-ddTHH:mm:ss}</StartBoundary><ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger></Triggers>
                   <Principals><Principal id="Author"><UserId>{Safe(Environment.UserDomainName + "\\" + Environment.UserName)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
                   <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable><ExecutionTimeLimit>PT10M</ExecutionTimeLimit></Settings>
                   <Actions Context="Author"><Exec><Command>{Safe(Exe)}</Command><Arguments>--news</Arguments></Exec></Actions>

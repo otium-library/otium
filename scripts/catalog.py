@@ -396,7 +396,7 @@ def browse(kind, genre=None, sort="popular", decade=None, page=1, key=None, lang
 
 TOP = {"movie": (("hot", "Top ten films this week"), ("now", "In cinemas now"), ("best", "The best films of all time")), "tv": (("hot", "Top ten series this week"), ("now", "New episodes this week"), ("best", "The best series of all time")),
        "anime": (("hot", "Top ten anime right now"), ("now", "This season's anime"), ("best", "The best anime of all time")), "manga": (("hot", "Top ten manga right now"), ("best", "The best manga of all time")),
-       "game": (("hot", "Top ten sellers on Steam"), ("now", "New on Steam"), ("best", "Best reviewed of all time")), "book": (("hot", "Top ten books people are reading"), ("best", "Highest rated books")), "music": (("hot", "Top ten songs today"),)}
+       "game": (("hot", "Top ten sellers on Steam"), ("now", "New on Steam"), ("phone", "Popular on phones"), ("best", "Best reviewed of all time")), "book": (("hot", "Top ten books people are reading"), ("best", "Highest rated books")), "music": (("hot", "Top ten songs today"),)}
 
 
 def _top(kind, which, key):
@@ -415,6 +415,8 @@ def _top(kind, which, key):
         now = f"season:{('WINTER', 'SPRING', 'SUMMER', 'FALL')[(m - 1) // 3]},seasonYear:{y},"
         return [W.al_card(x) for x in (W.al_query("{Page(perPage:40){media(type:%s,isAdult:false,%ssort:%s){%s}}}" % (typ, now if which == "now" else "", {"hot": "TRENDING_DESC", "best": "SCORE_DESC", "now": "POPULARITY_DESC"}[which], W.AL_F)).get("Page") or {}).get("media") or []]
     if kind == "game":
+        if which == "phone":
+            return _phones()
         if which == "now":
             ids, _ = steam_ids(1, 40, filter="popularnew", sort_by="Released_DESC")
             by = {x["appid"]: x for x in W.steam_items(ids)}
@@ -426,6 +428,20 @@ def _top(kind, which, key):
             return [W.ol_card(x) for x in rows]
         return _books(None, "best", None, 1)[0]
     return _music(None, 1)[0]
+
+
+def _phones():
+    """What phones play most, from Apple's own chart, each as the game IGDB knows by exactly that name: it has the cover and the page."""
+    if not igdb.AT:
+        return []
+    rows = W._get("https://itunes.apple.com/us/rss/topgrossingapplications/limit=60/genre=6014/json").get("feed", {}).get("entry") or []
+    names = list(dict.fromkeys(re.sub(r"[\u2122\u00ae\u00a9]", "", r["im:name"]["label"]).strip() for r in rows))
+
+    def one(name):
+        tries = list(dict.fromkeys([name, re.split(r"\s*[:\u00b7]\s*|\s+[-\u2013]\s+", name)[0]]))
+        c = igdb.named({"title": name, "ids": {}}, tries)[0]
+        return c if c and W.norm_title(c["title"]) in map(W.norm_title, tries) else None
+    return list({c["key"]: c for c in W._pmap(one, names, 3) if c}.values())
 
 
 def top_path(kind, which):

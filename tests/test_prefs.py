@@ -79,7 +79,7 @@ class Choices(Clean):
 
     def test_a_row_that_is_new_finds_its_usual_place(self):
         got = P.look({"look": {"rows": [k for k in reversed(P.ROWS) if k != "soon"]}})["rows"]
-        self.assertEqual((sorted(got), got.index("soon")), (sorted(P.ROWS), got.index("tv-top") + 1))
+        self.assertEqual((sorted(got), got.index("soon")), (sorted(P.ROWS), got.index("news") + 1))
 
 
 class Who(Clean):

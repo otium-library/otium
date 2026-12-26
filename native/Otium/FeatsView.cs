@@ -122,6 +122,24 @@ public sealed partial class FeatsView : UserControl
     public void Wake() { if (!asleep) return; asleep = false; if (data is not null) Draw(); _ = Fresh(); }
 }
 
+/// One after the other, and on to the next line where there is no more room.
+public sealed partial class Flow : Panel
+{
+    const double Gap = 10;
+    Size Lay(double w, bool place)
+    {
+        double x = 0, y = 0, tall = 0, wide = 0;
+        foreach (var c in Children)
+        {
+            var s = c.DesiredSize; if (x > 0 && x + s.Width > w + 0.5) { x = 0; y += tall + Gap; tall = 0; }
+            if (place) c.Arrange(new(x, y, s.Width, s.Height)); wide = Math.Max(wide, x + s.Width); x += s.Width + Gap; tall = Math.Max(tall, s.Height);
+        }
+        return new(wide, y + tall);
+    }
+    protected override Size MeasureOverride(Size room) { foreach (var c in Children) c.Measure(new(double.PositiveInfinity, double.PositiveInfinity)); return Lay(room.Width, false); }
+    protected override Size ArrangeOverride(Size size) { Lay(size.Width, true); return size; }
+}
+
 /// Columns of the same width, as many as there is room for, or with Full no more than there are things. Everything in a line is as tall as the tallest in it.
 public sealed partial class Even : Panel
 {

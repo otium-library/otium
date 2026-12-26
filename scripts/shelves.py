@@ -20,6 +20,7 @@ import art
 import catalog
 import covers
 import images
+import patches
 import prefs
 import world as W
 from core import DATA, clean_title, load_json, save_json
@@ -331,8 +332,23 @@ class Page:
 
     def free(self):
         now = datetime.now(timezone.utc).isoformat()
-        return [_clean({"key": "free-" + f["title"], "kind": "game", "title": f["title"], "sub": "Free now" if f["when"] == "now" or f["from"] <= now else "Free from " + _when(f["from"][:10]).replace("Today", "today").replace("Tomorrow", "tomorrow"),
-                        "poster": f.get("poster"), "wide": f.get("wide"), "link": f.get("url")}) for f in self.radar.get("free") or [] if "free-" + f["title"] not in self.no and f["until"] > now and not f.get("extra")]
+
+        def line(f):
+            on = f["when"] == "now" or f["from"] <= now
+            t = datetime.fromisoformat(f["until" if on else "from"]).astimezone()       # on the clock of this PC: 16:00 in London is tomorrow in Tokyo
+            day = _when(t.date().isoformat()).replace("Today", "today").replace("Tomorrow", "tomorrow")
+            return f"Free {'until' if on else 'from'} {day}" + (f", {t:%H:%M}" if day in ("today", "tomorrow") else "")
+        return [_clean({"key": "free-" + f["title"], "kind": "game", "title": f["title"], "sub": line(f),
+                        "poster": f.get("poster"), "wide": f.get("wide"), "link": f.get("url")}) for f in sorted(self.radar.get("free") or [], key=lambda f: (f["from"] > now, f["until"])) if "free-" + f["title"] not in self.no and f["until"] > now and not f.get("extra")]
+
+    def news(self):
+        """What the games you follow have said in the last weeks, but not ten times the same game."""
+        seen, out = {}, []
+        for n in patches.latest():
+            seen[n["game"]] = seen.get(n["game"], 0) + 1
+            if seen[n["game"]] <= 6:
+                out.append(patches.tile(n))
+        return out
 
     def deals(self):
         return [_clean({"id": d["id"], "kind": "game", "title": d["title"], "sub": f"{d['off']}% off, {d['price']}", "poster": from_item(self.by_id[d["id"]]).get("poster") if d["id"] in self.by_id else d.get("poster")}) for d in self.radar.get("deals") or []]
@@ -381,6 +397,8 @@ def _game_page(p):
     p.new("Picked for you", p.known("from what you put hours into", "game"), "game", spread=True, n=30, more=ask(kind="game", src="find"))
     p.top("game", "now")
     p.add("Free to keep", "", "wide", p.free())
+    p.add("News from your games", "", "wide", p.news())
+    p.top("game", "phone")
     p.add("Browse by genre", "", "chip", p.chips("game"), least=4)
     p.add("Most played", "", "tall", [p.tile(i) for i in played], more=ask(kind="game", src="mine", sort="time"))
     p.add("On your wishlist", "", "tall", [p.tile(i) for i in p.mine("game", "planned")], more=ask(kind="game", src="mine", status="planned"))
@@ -475,7 +493,7 @@ def _home_page(p, rows=None, off=()):
         p.add(title, "", "tall", [p.tile(i, sub=_line(one(i), i.get("year"))) for i in p.mine(everything, status)], n=n)
     make = {"going": lambda: p.add("Carry on", "", "wide", p.going(everything)), "seven": seven, "tv-top": lambda: p.top("tv", "hot"), "movie-top": lambda: p.top("movie", "hot"),
             "soon": lambda: p.add("Coming up", "", "tall", p.soon(tuple(k for k in ("movie", "tv", "anime", "game") if k in p.on)), n=24),
-            "plan": lambda: yours("On your plan", "planned", 30), "done": lambda: yours("Lately finished", "completed", 24), "free": lambda: p.add("Free to keep", "", "wide", p.free()),
+            "plan": lambda: yours("On your plan", "planned", 30), "done": lambda: yours("Lately finished", "completed", 24), "free": lambda: p.add("Free to keep", "", "wide", p.free()), "news": lambda: p.add("News from your games", "", "wide", p.news()),
             "next": lambda: p.add("Never went on with", "the next part of something you finished", "tall", p.next_parts(everything)),
             "sale": lambda: p.add("On sale", "from your wishlist, US prices", "tall", p.deals())}
     for key, title, kind in prefs.HOME:

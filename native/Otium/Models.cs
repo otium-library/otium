@@ -13,16 +13,19 @@ public sealed partial class Row : INotifyPropertyChanged
     [JsonPropertyName("note")] public string Hint { get; set; } = "";
     public string Shape { get; set; } = "tall";
     public string? More { get; set; }
+    public bool Bell { get; set; }                      // Otium could tell about these, and does not
     public bool Near { get; set; }                      // the same story: its series, its add-ons
     public List<Tile> Tiles { get; set; } = [];
     ObservableCollection<Tile>? live;
     [JsonIgnore] public ObservableCollection<Tile> Live => live ??= [.. Tiles];      // what is on the screen; it changes in place
-    public void Take(Row r) { if (ReferenceEquals(r, this)) return; (Hint, More) = (r.Hint, r.More); Merge.Tiles(Live, r.Tiles); Tiles = [.. Live]; PropertyChanged?.Invoke(this, new(nameof(Hint))); }
+    public void Take(Row r) { if (ReferenceEquals(r, this)) return; (Hint, More, Bell) = (r.Hint, r.More, r.Bell); Merge.Tiles(Live, r.Tiles); Tiles = [.. Live]; PropertyChanged?.Invoke(this, new(nameof(Hint))); PropertyChanged?.Invoke(this, new(nameof(BellShown))); }
+    public void Rung() { Bell = false; PropertyChanged?.Invoke(this, new(nameof(BellShown))); }
     public event PropertyChangedEventHandler? PropertyChanged;
     public const double Around = 52;                    // its heading, and the room under it
     [JsonIgnore] public double Height => Tile.Tall(Shape) + (Tile.Bare(Shape) ? 0 : 50) + 22;
     [JsonIgnore] public long Born = Environment.TickCount64; [JsonIgnore] public bool Shown;
     [JsonIgnore] public Visibility MoreShown => More is null ? Visibility.Collapsed : Visibility.Visible;
+    [JsonIgnore] public Visibility BellShown => Bell ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public Visibility HintShown => Hint == "" ? Visibility.Collapsed : Visibility.Visible;
     public Row Ready(Action<Tile>? act = null) { foreach (var t in Tiles) { t.Shape = Shape; t.Do = act ?? t.Do; } return this; }
 }
@@ -161,7 +164,10 @@ public sealed class Count { public string Label { get; set; } = ""; public int N
 public sealed class Choice { public string Value { get; set; } = ""; public string Label { get; set; } = ""; public bool On { get; set; } public string Url { get; set; } = ""; public string Text { get; set; } = ""; }
 public sealed class Group { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Value { get; set; } = ""; public List<Choice> Options { get; set; } = []; }
 
-public sealed class Section { public List<Tile> Features { get; set; } = []; public List<Count> Counts { get; set; } = []; public List<Row> Rows { get; set; } = []; public bool Building { get; set; } public string? Error { get; set; } }
+public sealed class Section { public List<Tile> Features { get; set; } = []; public List<Count> Counts { get; set; } = []; public List<Row> Rows { get; set; } = []; public bool Building { get; set; } public string? Gifts { get; set; } public string? Error { get; set; } }
+/// What a game has said lately, and whether you follow it.
+public sealed class NewsData { public bool Can { get; set; } public bool On { get; set; } public Row? Row { get; set; } public string? Error { get; set; } }
+public sealed class Pulse { public string? Gifts { get; set; } public string? Error { get; set; } }
 public sealed class AppState
 {
     public string Name { get; set; } = ""; public List<string> Kinds { get; set; } = []; public string Img { get; set; } = ""; public string Version { get; set; } = "";
@@ -180,7 +186,7 @@ public sealed class ListData
     public string Title { get; set; } = ""; [JsonPropertyName("note")] public string Hint { get; set; } = ""; public string Shape { get; set; } = "tall"; public List<Group> Groups { get; set; } = [];
     public bool Search { get; set; } public List<Tile> Tiles { get; set; } = []; public bool More { get; set; } public string? Error { get; set; }
 }
-public sealed class SearchData { public string Q { get; set; } = ""; public Tile? Best { get; set; } public List<Row> Rows { get; set; } = []; public bool More { get; set; } public List<string> Missing { get; set; } = []; public string? Error { get; set; } }
+public sealed class SearchData { public string Q { get; set; } = ""; public Tile? Best { get; set; } public List<Row> Rows { get; set; } = []; public List<string> Recent { get; set; } = []; public bool More { get; set; } public List<string> Missing { get; set; } = []; public string? Error { get; set; } }
 public sealed class Spot { public string Key { get; set; } = ""; public string Site { get; set; } = ""; public string Text { get; set; } = ""; public string State { get; set; } = ""; public string? Button { get; set; } public string? Url { get; set; } }
 public sealed class TitleData
 {
@@ -310,5 +316,5 @@ public sealed class Ask
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)),
- JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
+ JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
 public sealed partial class Wire : JsonSerializerContext { }

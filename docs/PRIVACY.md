@@ -1,6 +1,6 @@
 # Privacy policy for Otium
 
-Last changed: 24 December 2026 (from version 3.5.0). This applies to Otium for Windows, both from the Microsoft Store and from the installer on GitHub.
+Last changed: 26 December 2026 (from version 3.6.0). This applies to Otium for Windows, both from the Microsoft Store and from the installer on GitHub.
 
 ## In short
 
@@ -16,12 +16,15 @@ Some sites only let you download your lists as a file. When you press **Get my l
 
 Otium also reads which games Steam and Epic Games have installed or listed on this PC, so they can appear in your library. When Spotify is on this PC, Otium sees the public name of the profile that is signed in there, so that you need not type it; it is only used once you press **Connect**.
 
+Your recent searches, and what you opened from them, are kept in the same folder on this PC only. Online sync does not carry them along. The cross beside a search and **Clear** remove them.
+
 ## What leaves your PC
 
 Otium talks directly to the services below, over the internet, to do what you ask of it. Like any website you open, each of them sees your internet address and what was asked for, and handles that under its own privacy policy.
 
 - **Titles, pictures, scores and descriptions:** TMDB, TVmaze, Simkl, AniList, Kitsu, MangaDex, Steam, SteamSpy, GOG, Epic Games, the Microsoft Store, Open Library, Apple (iTunes, Books, Music), Deezer, Spotify, Wikipedia and Wikidata. They are asked for titles you search for or open, for titles in your library, and for charts and suggestions. Wikipedia and Wikidata are also told the name of the app and the address of this project, as they ask of every program; that says nothing about you.
 - **Games from IGDB:** IGDB, the catalogue of games owned by Twitch, only answers to a key that must stay secret, so it cannot be put in the app. Otium therefore asks a small service of its own at `otium-library.vercel.app`, which asks IGDB. It is sent the words you type in the search, and the name, year or Steam number of a game whose page you open, and of games on your shelves that came without a cover, a year or a kind. It is not sent your name, your lists or anything that says which copy of Otium asks. The service keeps answers about games so that IGDB need not be asked twice, and keeps no record of who asked. Vercel, the company that runs it, sees your internet address as any website does, and keeps technical logs for a short time ([its privacy policy](https://vercel.com/legal/privacy-policy)). IGDB sees the question, not you. The code of the service is public, in the folder `service`.
+- **News of games:** when you open the page of a game, and from then on for the games you follow, Otium asks Steam, Apple's App Store or the public news page of the maker (Supercell) for the latest news. They are asked for the name or number of the game. Which games you follow is part of your library, so online sync carries it along if you use that.
 - **Accounts you connect:** the site is asked for your lists, with the public name you typed or the permission you gave.
 - **Signing in to MyAnimeList:** MyAnimeList gives an app a secret that must not be in the app either, so the same service of Otium takes part when you press **Connect**, and again when the permission has to be renewed. You sign in on MyAnimeList's own page. The service swaps MyAnimeList's answer for the permission and hands that to your PC, where it stays. It passes through the service and is not stored there. The service never sees your password or your lists; Otium asks MyAnimeList for those directly.
 - **Sending changes:** only for a site where you switch it on, your ratings and list changes are sent to that site.

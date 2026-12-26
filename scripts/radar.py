@@ -247,16 +247,49 @@ def build(say=lambda s: None):
         STATE["running"] = False
 
 
-def fresh_free(lib, every=3 * 3600):
-    """What is given away changes at an hour of its own, not twice a day: asked again every three hours, and as soon as the next gift begins."""
-    d, now = load_json(FILE, {}) or {}, datetime.now(timezone.utc).isoformat()
-    begun = any(f["when"] == "next" and f["from"] <= now for f in d.get("free") or [])
-    if STATE["running"] or time.time() - d.get("free_at", 0) < (600 if begun else every):
-        return
-    free, deals = free_games(lib, W.Have(lib))
+GIFT = threading.Lock()
+
+
+def gifts_due(d, now=None):
+    """Whether the list of gifts has to be asked for again. It changes at an hour of its own, not twice a day: every three hours is enough,
+    until a gift begins or ends, or one stands there that nobody has named yet. Then every two minutes, and after an hour of that every ten."""
+    now = now or datetime.now(timezone.utc)
+    at = lambda f, k: datetime.fromisoformat(f[k])
+    moved = [m for f in d.get("free") or [] for m in ([at(f, "from")] if f["when"] == "next" or f.get("mystery") else []) + [at(f, "until")] if m <= now]
+    every = 3 * 3600 if not moved else 120 if now - max(moved) < timedelta(hours=1) else 600
+    return now.timestamp() - max(d.get("free_at", 0), STATE.get("tried", 0)) >= every
+
+
+def fresh_free(lib=None):
+    """Asks for the gifts again when it is time. True: something is different now."""
     d = load_json(FILE, {}) or {}
-    if d:
+    if not d or STATE["running"] or not gifts_due(d) or not GIFT.acquire(blocking=False):
+        return False
+    try:
+        STATE["tried"] = time.time()                # a site that is down is not asked every minute
+        lib = lib or load_json(LIBRARY, {}) or {"items": []}
+        free, deals = free_games(lib, W.Have(lib))
+        d = load_json(FILE, {}) or {}
         save_json(FILE, {**d, "free": free, "deals": deals, "free_at": time.time()})
+        return gifts(d) != gifts({"free": free})
+    finally:
+        GIFT.release()
+
+
+def gifts(d=None):
+    """A sign that changes with what is given away right now: the window looks at it to know when to draw anew."""
+    d, now = (load_json(FILE, {}) or {}) if d is None else d, datetime.now(timezone.utc).isoformat()
+    return "|".join(sorted(f"{f['title']}:{f['until'][:13]}" for f in d.get("free") or [] if f["from"] <= now < f["until"]))
+
+
+def keep_gifts():
+    """While the app is open, whether it tells you things or not: a gift is there when it is there."""
+    while True:
+        try:
+            fresh_free()
+        except Exception as e:                      # out of reach: tried again later
+            W.STATE["errors"]["gifts"] = str(e)[:80]
+        time.sleep(30)
 
 
 def stale():

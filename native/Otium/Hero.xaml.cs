@@ -24,6 +24,7 @@ public sealed partial class Hero : UserControl
     {
         InitializeComponent(); Root.RequestedTheme = Prefs.Theme;
         Veils(Ground);
+        Sleeve.SizeChanged += (_, _) => Room();
         SizeChanged += (_, e) => { if (Prefs.Light) Beside(e.NewSize.Width); Room(); Root.Clip = new RectangleGeometry { Rect = new(0, 0, e.NewSize.Width, e.NewSize.Height) }; };
     }
     /// The pencil on the cover of a title's page, there while the mouse is on it. Everybody else has the same thing as a button beside the others.
@@ -62,6 +63,7 @@ public sealed partial class Hero : UserControl
     {
         Look.Show(Strip, ActualWidth > 1240);
         if (Page) Look.Show(Sleeve, CoverArt.Source is not null && ActualWidth is 0 or > 900);
+        if (Page) Bar.Margin = new(0, 18, Sleeve.Visibility == Visibility.Visible && Sleeve.ActualWidth > 1 ? Sleeve.ActualWidth + 36 : 0, 0);        // the buttons end before the cover
         if (!Page) Sleeve.Margin = new(0, 0, 12, 92);       // above the small pictures
         var alone = ActualWidth <= 1240 && Sleeve.Visibility == Visibility.Collapsed;
         ArtSide.Width = alone ? new(0) : new(Sleeve.Visibility == Visibility.Visible && ActualWidth <= 1240 ? 0.6 : 1, GridUnitType.Star);

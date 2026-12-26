@@ -293,6 +293,7 @@
         <TextBlock Text="{x:Bind Title}" Style="{StaticResource Head}" VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1" Text="{x:Bind Hint, Mode=OneWay}" FontSize="13" Opacity="{ThemeResource Hushed}" VerticalAlignment="Center" Margin="12,4,12,0" TextTrimming="CharacterEllipsis"/>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Style="{StaticResource Link}" Content="Tell me about new ones" Tag="{x:Bind}" Click="OnBell" Visibility="{x:Bind BellShown, Mode=OneWay}"/>
           <Button Style="{StaticResource Link}" Content="See all" Tag="{x:Bind}" Click="OnMore" Visibility="{x:Bind MoreShown}"/>
           <Button Style="{StaticResource Icon}" Content="&#xE76B;" Tag="left" Click="OnMove" IsTabStop="False" AutomationProperties.Name="Back along the row"/>
           <Button Style="{StaticResource Icon}" Content="&#xE76C;" Tag="right" Click="OnMove" IsTabStop="False" AutomationProperties.Name="Further along the row"/>

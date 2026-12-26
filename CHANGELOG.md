@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.6.0-beta.1
+- Free games are there when they are given away. Otium asks Epic again the minute a game changes, and keeps asking while a mystery game has no name yet. It used to look about twice a day unless notifications were on, so a revealed game stayed hidden for hours.
+- "Free to keep" has a button that switches notifications on, says until what time a game is free, and stands higher on Home.
+- Quiet at night begins at 23:00 instead of 22:00, unless you chose your own hours. In some countries 22:00 is exactly when Epic changes its game.
+- Notifications also look right after Epic's change while Otium is closed, if you allowed that.
+- The search has the whole window to itself: one field at the top, the sections step aside, and your own library answers while you type.
+- Recent searches, and what you opened from them. They stay on this PC, and one click forgets them.
+- Mobile games: "Popular on phones" in Games, and they are found by the search.
+- "Follow its news" on the page of a game brings its updates, seasons and balance changes to Home and, if you like, as a notification. It works for Clash Royale, Clash of Clans, Brawl Stars, PUBG Mobile, Free Fire, Roblox and many more, and for games on Steam.
+- The buttons on the page of a title no longer run under its cover, and screen readers read them out as they are written.
+
 ## 3.5.2
 - The installer is the kind you know: a page at a time, with the licence, a folder of your choice, the shortcuts, a progress bar and a last page that opens Otium. Updates from inside the app still go in by themselves, without any questions.
 

@@ -102,8 +102,10 @@ public sealed partial class MainWindow : Window
     /// The mark stands in line with the page under it, search and you at the right, the sections between them with as much room on one side as on the other. When room gets short, the search becomes its sign, then the name goes, then the mark.
     void Arrange()
     {
-        double all = Bar.ActualWidth, tabs = Tabs.ActualWidth; if (all < 10 || tabs < 1) return; const double mark = 26, name = 62, wide = 196, gap = 20;
-        var right = Math.Max(138, AppWindow.TitleBar.RightInset / Root.XamlRoot.RasterizationScale) + 14; Tools.Margin = new(0, 0, right, 0); var room = all - right - 44;       // what is left for all but your picture
+        double all = Bar.ActualWidth, tabs = Tabs.ActualWidth; if (all < 10) return; const double mark = 26, name = 62, wide = 196, gap = 20;
+        var right = Math.Max(138, AppWindow.TitleBar.RightInset / Root.XamlRoot.RasterizationScale) + 14; Tools.Margin = new(0, 0, right, 0);
+        if (Asking.Children.Count > 0) { Asking.Margin = new(56, 0, right + 32 + gap, 0); Look.Show(Brand, false); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Reach); return; }        // while you search, the bar is the search
+        if (tabs < 1) return; var room = all - right - 44;       // what is left for all but your picture
         double Need(bool field, bool word, bool sun) => 56 + (sun ? mark + (word ? name : 0) + gap : 0) + tabs + gap + (field ? wide : 32);
         var field = Need(true, true, true) <= room; var words = field || Need(false, true, true) <= room; var sun = words || Need(false, false, true) <= room;
         SearchButton.Width = field ? wide : 32; Look.Show(SearchWord, field); Look.Show(SearchKeys, field); Glass.Margin = field ? new(12, 0, 0, 0) : new(9.5, 0, 0, 0); Look.Show(word, words); Look.Show(Brand, sun);
@@ -116,7 +118,7 @@ public sealed partial class MainWindow : Window
         if (Root.XamlRoot is null) return; var k = Root.XamlRoot.RasterizationScale; var holes = new List<RectInt32>();
         void Cut(FrameworkElement e) { if (e.Visibility != Visibility.Visible || e.ActualWidth < 1) return; var r = e.TransformToVisual(Root).TransformBounds(new(0, 0, e.ActualWidth, e.ActualHeight)); holes.Add(new((int)Math.Floor(r.X * k), (int)Math.Floor(r.Y * k), (int)Math.Ceiling(r.Width * k), (int)Math.Ceiling(r.Height * k))); }
         if (over is not null) holes.Add(new((int)(12 * k), (int)(8 * k), (int)(32 * k), (int)(32 * k)));        // the way out of a picture or a video
-        else if (Bar.Visibility == Visibility.Visible) foreach (var e in new FrameworkElement[] { BackButton, Brand, Tabs, Tools }) Cut(e);
+        else if (Bar.Visibility == Visibility.Visible) foreach (var e in new FrameworkElement[] { BackButton, Brand, Middle, Tools, Asking }) Cut(e);
         edges.SetRegionRects(NonClientRegionKind.Passthrough, [.. holes]);
     }
     /// A dot on your picture: there is news, an account needs a look, or a new version waits.
@@ -181,7 +183,9 @@ public sealed partial class MainWindow : Window
     {
         var own = view is ProfileView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView;        // these belong to no section
         foreach (RadioButton t in Tabs.Children) t.IsChecked = !own && (string)t.Tag == mode;
-        Look.Show(ring, view is ProfileView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = view is SearchView ? glow : veil; SearchButton.Foreground = view is SearchView ? onGlow : ink;
+        Look.Show(ring, view is ProfileView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = veil; SearchButton.Foreground = ink;
+        var field = (view as SearchView)?.Field; if (Asking.Children.FirstOrDefault() != field) { Asking.Children.Clear(); if (field is not null) Asking.Children.Add(field); }
+        Look.Show(Asking, field is not null); Look.Show(Middle, field is null); Look.Show(SearchButton, field is null); Arrange();
         Glide();
     }
 
@@ -299,7 +303,7 @@ public sealed partial class MainWindow : Window
     public void Page(Tile t, UIElement? cover = null)
     {
         if (t.Id is null && t.Key is null) return;
-        Motion.Take("cover", cover ?? Look.Picture(t.Holder)); Push(() => new TitleView(t), t);
+        (view as SearchView)?.Keep(t); Motion.Take("cover", cover ?? Look.Picture(t.Holder)); Push(() => new TitleView(t), t);
     }
     public void List(string query) => Push(() => new ListView_(query));
     void OnSearch(object sender, RoutedEventArgs e) { if (view is SearchView s) s.Land(); else Push(() => new SearchView("")); }

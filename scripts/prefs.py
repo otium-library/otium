@@ -13,8 +13,8 @@ SECTIONS = ["movie", "tv", "anime", "manga", "game", "book", "music"]       # th
 TABS = ["movie", "tv", "anime", "game", "manga", "book", "music"]           # the usual order of the tabs
 
 # The rows of Home: key, what Settings calls it, the section it belongs to ("" is all of them).
-HOME = [("going", "Carry on", ""), ("seven", "Today's seven", ""), ("tv-top", "Top ten series", "tv"), ("soon", "Coming up", ""), ("movie-top", "Top ten films", "movie"),
-        ("movie", "Films for you", "movie"), ("tv", "Series for you", "tv"), ("plan", "On your plan", ""), ("game", "Games for you", "game"), ("free", "Free to keep", "game"),
+HOME = [("going", "Carry on", ""), ("seven", "Today's seven", ""), ("tv-top", "Top ten series", "tv"), ("free", "Free to keep", "game"), ("news", "News from your games", "game"), ("soon", "Coming up", ""), ("movie-top", "Top ten films", "movie"),
+        ("movie", "Films for you", "movie"), ("tv", "Series for you", "tv"), ("plan", "On your plan", ""), ("game", "Games for you", "game"),
         ("anime", "Anime for you", "anime"), ("music", "Songs for you", "music"), ("next", "Never went on with", ""), ("book", "Books for you", "book"), ("manga", "Manga for you", "manga"),
         ("sale", "On sale", "game"), ("done", "Lately finished", "")]
 ROWS = [k for k, _, _ in HOME]
@@ -76,6 +76,7 @@ def set_look(b):
 # key, name, what it is, the sections it belongs to (none: all of them)
 TELL = [("free", "Games given away", "When Epic Games or Steam gives a game away to keep, and again on its last day.", ("game",)),
         ("deals", "Sales on your wishlist", "When a game you want gets cheaper on Steam.", ("game",)),
+        ("updates", "News from games you follow", "When a game whose news you follow, like Clash Royale, gets an update, a new season or balance changes.", ("game",)),
         ("episodes", "New episodes", "On the day the next episode of something you follow comes out.", ("tv", "anime")),
         ("releases", "Release days", "Films and games on your list: the day they come out, and when they are given a date or a new one.", ("movie", "game")),
         ("home", "Ready to watch at home", "When a film or series on your plan comes to a streaming service where you live, or can be rented or bought.", ("movie", "tv")),
@@ -86,11 +87,12 @@ CUTS = (25, 50, 75)
 
 
 def tell(cfg=None):
-    """Nothing is told until you switch it on. `closed`: also while the app is not open. `night`: between `late` and `early` it waits."""
+    """Nothing is told until you switch it on. `closed`: also while the app is not open. `night`: between `late` and `early` it waits.
+    It begins at 23, because Epic changes its gift at 11 in New York: that is 22 in Dhaka, and a message at that hour is the point of it."""
     d = (load_config() if cfg is None else cfg).get("tell")
     d = d if isinstance(d, dict) else {}
     out = {k: d[k] if isinstance(d.get(k), bool) else usual for k, usual in (("on", False), ("closed", False), ("night", True), *((k, True) for k, *_ in TELL))}
-    hour = {k: d[k] if isinstance(d.get(k), int) and not isinstance(d[k], bool) and 0 <= d[k] < 24 else usual for k, usual in (("late", 22), ("early", 8))}
+    hour = {k: d[k] if isinstance(d.get(k), int) and not isinstance(d[k], bool) and 0 <= d[k] < 24 else usual for k, usual in (("late", 23), ("early", 8))}
     return {**out, **hour, "cut": d["cut"] if d.get("cut") in CUTS else 50}
 
 

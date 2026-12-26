@@ -67,7 +67,7 @@ public sealed partial class SectionView : UserControl, IScreen
         if (me != asked) return;
         if (got is not { Error: null }) { wait.Done(); if (data is null) message.Text = "Your library could not be read. Close the app and open it again."; return; }
         foreach (var r in got.Rows) r.Ready();
-        data = got; Merge.Rows(lines, got.Rows); var before = features;
+        data = got; if (got.Gifts is not null) Tell.Gifts = got.Gifts; Merge.Rows(lines, got.Rows); var before = features;
         features = [.. got.Features.Select(n => { if (before.FirstOrDefault(f => Merge.Same(f, n)) is not { } was) return n; was.Take(n); return was; })];
         foreach (var f in before) if (f is { Mine: true, AddedUid: not null } or { AddedUid: not null, Act: "plan" } && !features.Contains(f)) features.Insert(Math.Min(before.IndexOf(f), features.Count), f);      // just added: it stays, with "Undo"
         if (shortcuts.Children.Count != got.Counts.Count) { shortcuts.Children.Clear(); for (var i = 0; i < got.Counts.Count; i++) { var n = i; shortcuts.Children.Add(Look.Button("", "Small", () => MainWindow.Now.List(data.Counts[n].More))); } }
@@ -242,11 +242,14 @@ public sealed partial class ListView_ : UserControl, IScreen
 public sealed partial class SearchView : UserControl, IScreen
 {
     readonly ScrollViewer scroll = new() { HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false };
-    readonly TextBox box = new() { Style = Look.Of("Field"), Height = 60, FontSize = 24, CornerRadius = new(30), Padding = new(28, 13, 20, 12), PlaceholderText = "Search films, series, anime, games, manga, books, music and people" };
-    readonly StackPanel kinds = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(56, 14, 56, 26) };
+    readonly TextBox box = new() { Style = Look.Of("Field"), Height = 40, FontSize = 15.5, CornerRadius = new(20), Padding = new(44, 9, 12, 8), PlaceholderText = "Search films, series, anime, games, manga, books, music and people" };
+    /// It stands in the bar of the window while this screen is in front.
+    public Grid Field { get; } = new(); public TextBox Box => box;
+    readonly StackPanel kinds = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(56, 62, 56, 16) }, lately = new() { Spacing = 12, Margin = new(56, 8, 56, 30), Visibility = Visibility.Collapsed };
+    readonly StackPanel all = new() { Padding = new(0, 8, 0, 0) };
     readonly ItemsRepeater rows = new() { ItemTemplate = Look.RowT, VerticalCacheLength = 0.5, Layout = new Shelving() };
     readonly TextBlock message = new() { FontSize = 16, Opacity = 0.78, Margin = new(58, 6, 56, 40), TextWrapping = TextWrapping.Wrap };
-    readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(380) };
+    readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(240) };
     readonly Waiting wait = Waiting.Rows("tall", "tall");
     readonly BestCard best = new() { Margin = new(56, 0, 56, 30) };
     string kind = ""; int turn; bool asleep; double wasAt; System.Collections.ObjectModel.ObservableCollection<Row> got = [];
@@ -256,11 +259,10 @@ public sealed partial class SearchView : UserControl, IScreen
 
     public SearchView(string text)
     {
-        var all = new StackPanel(); all.Children.Add(new Border { Child = box, Margin = new(56, 72, 56, 0), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Stretch }); all.Children.Add(kinds); all.Children.Add(best); all.Children.Add(rows); all.Children.Add(message); all.Children.Add(wait); rows.ElementPrepared += Look.RowReady; rows.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(220) };
+        Field.Children.Add(box); Field.Children.Add(new FontIcon { Glyph = "\uE721", FontSize = 14, Opacity = 0.8, Margin = new(17, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false });
+        all.Children.Add(lately); all.Children.Add(best); all.Children.Add(rows); all.Children.Add(message); all.Children.Add(wait); rows.ElementPrepared += Look.RowReady; rows.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(220) };
         wait.Slow += () => { if (message.Text == "Looking everywhere") message.Text = "Looking everywhere. This takes longer than usual"; };
-        scroll.Content = all; Content = new Grid { Background = new SolidColorBrush(Ground), Children = { scroll } };
-        ((Border)all.Children[0]).HorizontalAlignment = HorizontalAlignment.Left; ((Border)all.Children[0]).Width = 900;
-        SizeChanged += (_, e) => ((Border)all.Children[0]).Width = Math.Min(900, e.NewSize.Width - 112);
+        scroll.Content = all; var page = new Grid { Background = new SolidColorBrush(Ground), RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { kinds, scroll } }; Grid.SetRow(scroll, 1); Content = page;      // the kinds stay where they are while the answers move
         scroll.ViewChanged += (_, _) => Moved?.Invoke();
         foreach (var (k, l) in new[] { ("", "Everything"), ("movie", "Movies"), ("tv", "TV"), ("anime", "Anime"), ("game", "Games"), ("manga", "Manga"), ("book", "Books"), ("music", "Music"), ("person", "People") })
         {
@@ -268,9 +270,13 @@ public sealed partial class SearchView : UserControl, IScreen
             b.Checked += (_, _) => { if (kind != k) { kind = k; _ = Go(); } }; kinds.Children.Add(b);
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Name to search");
-        typing.Tick += (_, _) => { typing.Stop(); _ = Go(); };
+        typing.Tick += (_, _) => { typing.Stop(); scroll.ChangeView(null, 0, null, true); _ = Go(); };
         box.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
-        box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { typing.Stop(); _ = Go(); } };
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter) { if (typing.IsEnabled) { typing.Stop(); _ = Go(); } Keep(null); e.Handled = true; }
+            else if (e.Key == Windows.System.VirtualKey.Down && Microsoft.UI.Xaml.Input.FocusManager.FindFirstFocusableElement(all) is Control first) { first.Focus(FocusState.Keyboard); e.Handled = true; }        // from the words into the answers
+        };
         box.Text = text; _ = Go();
     }
     async Task Go()
@@ -278,15 +284,17 @@ public sealed partial class SearchView : UserControl, IScreen
         var text = box.Text.Trim(); var me = ++turn;
         if (text.Length < 2)
         {
-            wait.Done(); rows.Opacity = 1; message.Text = ""; best.Show(null); var all = await Engine.Get("find?q=&kind=" + kind, Wire.Default.SearchData);
-            if (me != turn || all is null) return;
-            foreach (var r in all.Rows) r.Ready(); got = [.. all.Rows]; if (!asleep) rows.ItemsSource = got; return;
+            wait.Done(); rows.Opacity = 1; message.Text = ""; best.Show(null); var none = await Engine.Get("find?q=&kind=" + kind, Wire.Default.SearchData);
+            if (me != turn || none is null) return;
+            browsing = true; foreach (var r in none.Rows) r.Ready(); got = [.. none.Rows]; if (!asleep) rows.ItemsSource = got; Lately(none.Recent); return;
         }
+        Look.Show(lately, false); if (browsing) { browsing = false; got = []; rows.ItemsSource = null; }        // the genres are no answer: they make room at once
         message.Text = "Looking everywhere"; if (got.Count == 0) wait.Show(); else _ = Pale(me);
-        for (var n = 0; n < 14; n++)
+        for (var n = 0; n < 15; n++)
         {
-            var d = await Engine.Get($"find?q={Uri.EscapeDataString(text)}&kind={kind}&wait={(n == 0 ? "1" : "3")}", Wire.Default.SearchData);
-            if (me != turn) return; rows.Opacity = 1; pale = false;
+            var d = await Engine.Get($"find?q={Uri.EscapeDataString(text)}&kind={kind}&wait={(n == 0 ? "0" : n == 1 ? "1" : "3")}", Wire.Default.SearchData);
+            if (me != turn) return; if (n == 0 && d is { Error: null, More: true, Rows.Count: 0 } && got.Count > 0) continue;        // nothing of yours, and the others have not answered: the last answers stay a moment longer
+            rows.Opacity = 1; pale = false;
             if (d is null || d.Error is not null) { wait.Done(); message.Text = "The search did not work just now. Check your connection and try again."; return; }
             var stamp = string.Join('|', d.Rows.Select(r => r.Title + r.Tiles.Count));
             if (stamp != string.Join('|', got.Select(r => r.Title + r.Tiles.Count)) || n == 0) { foreach (var r in d.Rows) { r.Ready(); r.Shown = n > 0 && got.Any(g => g.Title == r.Title); foreach (var t in r.Tiles) t.Shown = r.Shown; } got = [.. d.Rows]; if (!asleep) rows.ItemsSource = got; }
@@ -296,7 +304,7 @@ public sealed partial class SearchView : UserControl, IScreen
         }
         message.Text = ""; wait.Done();
     }
-    bool pale;
+    bool pale, browsing;
     /// The answers to the last words step back until the new ones are here.
     async Task Pale(int me) { pale = true; await Task.Delay(200); if (me == turn && pale) rows.Opacity = 0.35; }
     /// The same answers again, which the engine still has, with what you have done since.
@@ -304,7 +312,26 @@ public sealed partial class SearchView : UserControl, IScreen
     {
         var text = box.Text.Trim(); if (text.Length < 2) text = ""; var me = turn;
         if (await Engine.Get($"find?q={Uri.EscapeDataString(text)}&kind={kind}&wait=0", Wire.Default.SearchData) is not { Error: null } d || me != turn) return;
-        foreach (var r in d.Rows) r.Ready(); if (!d.More) Merge.Rows(got, d.Rows); if (text != "") best.Show(d.Best);
+        foreach (var r in d.Rows) r.Ready(); if (!d.More) Merge.Rows(got, d.Rows); if (text != "") best.Show(d.Best); else Lately(d.Recent);
+    }
+    /// A search that led somewhere is worth keeping: something was opened from it, or Enter was pressed. What was only typed on the way there is not.
+    public async void Keep(Tile? t)
+    {
+        var text = box.Text.Trim(); if (text.Length < 2 && t is null) return;
+        await Engine.Post("recent", new Ask { Op = "keep", Value = text, Id = t?.Id, Key = t?.Key, Kind = t?.Kind });
+    }
+    void Lately(List<string> words)
+    {
+        lately.Children.Clear(); Look.Show(lately, words.Count > 0); if (words.Count == 0) return;
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = "Recent searches", Style = Look.Of("Head"), VerticalAlignment = VerticalAlignment.Center }, Look.Button("Clear", "Link", async () => { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "clear" }); await Fresh(); }) } };
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 }; foreach (var w in words) line.Children.Add(One(w)); lately.Children.Add(top); lately.Children.Add(Look.Across(line));
+        FrameworkElement One(string w)
+        {
+            var again = Look.Button("", "Small", () => { box.Text = w; box.SelectionStart = w.Length; box.Focus(FocusState.Programmatic); typing.Stop(); _ = Go(); Keep(null); }); again.Padding = new(14, 0, 34, 0);
+            again.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { new FontIcon { Glyph = "\uE81C", FontSize = 13, Opacity = 0.75 }, new TextBlock { Text = w, MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis } } }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(again, "Search again: " + w);
+            var off = new Button { Style = Look.Of("Icon"), Content = "\uE711", Width = 26, Height = 26, FontSize = 10, CornerRadius = new(13), Margin = new(0, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(off, "Forget this search: " + w);
+            off.Click += async (_, _) => { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "drop", Value = w }); await Fresh(); }; return new Grid { Children = { again, off } };
+        }
     }
     public void Land() => box.Focus(FocusState.Programmatic);
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; rows.ItemsSource = null; best.Sleep(); }

@@ -295,7 +295,7 @@ public sealed partial class MainWindow
         {
             async Task Look_(string what, string q)
             {
-                var box = Under<TextBox>(view!).First(); box.Text = q; await Task.Delay(1500); await Until(() => !Says("Looking everywhere") && !Says("Still looking"), 30000); await Task.Delay(1500);
+                var box = ((SearchView)view!).Box; box.Text = q; await Task.Delay(1500); await Until(() => !Says("Looking everywhere") && !Says("Still looking"), 30000); await Task.Delay(1500);
                 var all = Under<ItemsRepeater>(view!).First(r => r.ItemsSource is IEnumerable<Row>); var rows = ((IEnumerable<Row>)all.ItemsSource).ToList(); var top = all.TransformToVisual(Root).TransformPoint(default).Y; var y = top; var want = 0; foreach (var r in rows) { if (y < Root.ActualHeight - 40) want++; y += r.Height + Row.Around; }
                 var there = Enumerable.Range(0, rows.Count).Count(i => all.TryGetElement(i) is FrameworkElement { ActualHeight: > 20 }); did.Add($"{what}: {rows.Count} rows came, {want} fit the window from {top:0}, {there} are drawn, the list is {all.ActualHeight:0} high of {y - top:0}"); if (there < want) Note("broke", "again" + what, $"{what}: {there} of {want} rows are drawn"); looked++;
             }

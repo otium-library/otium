@@ -117,7 +117,7 @@ public sealed partial class TitleView : UserControl, IScreen
         Hold(() => { Top(d); Left(d); Right(d); Foot(d); Sides(); Reviews(d); Songs(d); });
         if (d.HasEpisodes && !asked && d.Key is { } k) { asked = true; _ = eps.Load(k); }
         if (d.HasFeats && !counted && id is { } mine) { counted = true; _ = feats.Load(mine); }
-        Shelves(d);
+        Shelves(d); if (d.Kind == "game" && !d.Loading && !read_) { read_ = true; _ = News(); }
         if (!met && !d.Loading && d.Cast.Count > 2 && d.Kind is "movie" or "tv" or "anime" && d.Key is { } who) { met = true; _ = Known(who); }
         if (!more && !d.Loading && !Person && d.Kind is not ("music" or "learning") && d.Key is { } of) { more = true; _ = Also(of); }
     }
@@ -136,7 +136,7 @@ public sealed partial class TitleView : UserControl, IScreen
         if (d.Makers.Count > 0) cast.Add(new Row { Title = "Made by", Shape = "round", Tiles = d.Makers }.Ready());
         List<Row> series = [.. d.Rows.Where(r => r.Near).Select(r => r.Ready())], like = [.. d.Rows.Where(r => !r.Near).Select(r => r.Ready()), .. also];
         if (Person) { Merge.Rows(first, like); Merge.Rows(people, cast); Merge.Rows(near, pictures); }
-        else if (game) { Merge.Rows(first, [.. see, .. pictures]); Merge.Rows(people, [.. like, .. series]); Merge.Rows(near, cast); }
+        else if (game) { List<Row> said = news?.Row is { Tiles.Count: > 0 } r ? [r.Ready()] : []; Merge.Rows(first, news?.On == true ? [.. said, .. see, .. pictures] : [.. see, .. said, .. pictures]); Merge.Rows(people, [.. like, .. series]); Merge.Rows(near, cast); }
         else if (d.Kind == "music") { Merge.Rows(first, []); Merge.Rows(people, [.. like, .. cast]); Merge.Rows(near, pictures); }
         else { Merge.Rows(first, series); Merge.Rows(people, [.. see, .. like.Take(1), .. pictures.Take(1), .. cast.Take(1), .. like.Skip(1)]); Merge.Rows(near, [.. cast.Skip(1), .. pictures.Skip(1)]); }
     }
@@ -237,8 +237,25 @@ public sealed partial class TitleView : UserControl, IScreen
         }, Tip: "You said it is not for you");
         else yield return new("no", "Not for me", () => { var (k, name) = (d.Key, d.Title); MainWindow.Now.Back(); _ = MainWindow.Now.Never(k, name); });
         if (music && d.Url?.Contains("open.spotify.com") != true && Apps.Song(d.Find) is { } song) yield return new("find", "Find in Spotify", () => { Look.Browse(song); MainWindow.Now.Say("Looking it up in Spotify"); });
+        if (game && news is { Can: true }) yield return new("follow", news.On ? "Following its news" : "Follow its news", Follow, Tip: news.On ? "Stop following" : "Updates, new seasons and balance changes, on Home and as a notification");
         if (site is not null) yield return site;
         yield return new("cover", "\uE8B9", Dress, Tip: "Choose another cover");
+    }
+    NewsData? news; bool read_;
+    /// Asked once the page stands: the makers' own sites take a second.
+    async Task News()
+    {
+        if (await Engine.Get("news?" + Which, Wire.Default.NewsData) is not { Can: true } n || data is not { } d) return;
+        news = n; if (asleep) return; Yours(); if (n.Row is { Tiles.Count: > 0 }) Shelves(d);
+    }
+    async void Follow()
+    {
+        if (news is not { } n || data is not { } d) return; n.On = !n.On; Yours(true);
+        var a = await Engine.Post("follow", new Ask { Id = id, Key = id is null ? key : null, On = n.On }); if (a is not { Ok: true }) { n.On = !n.On; Yours(); MainWindow.Now.Say(a?.Error ?? "That did not work. Try again."); return; }
+        MainWindow.Now.Changed(this);
+        if (!n.On) MainWindow.Now.Say($"You no longer follow {d.Title}");
+        else if (Otium.Tell.On) MainWindow.Now.Say($"Otium tells you when there is news from {d.Title}");
+        else MainWindow.Now.Say($"News from {d.Title} is on Home now. Notifications are off", () => Otium.Tell.Switch(true), "Switch them on");
     }
     void Dress() { if (data is { } d) MainWindow.Now.Wear(new Tile { Id = id, Key = key, Kind = d.Kind, Title = d.Title, Meta = d.Meta, Poster = d.Poster, Back = d.Back }); }
     /// The same buttons only get their new words. New ones take no click for a moment, so the second click of a double click never lands on a button that has just come.
@@ -254,7 +271,7 @@ public sealed partial class TitleView : UserControl, IScreen
                 var b = w.Role is "heart" or "cover" ? new Button { Style = Look.Of("Act"), Width = 42, Padding = new(0), Content = new FontIcon { FontSize = 17 } } : new Button { Style = Look.Of("Act") }; Look.Press(b);
                 b.Click += (_, _) => { if (Environment.TickCount64 - made > 450 && n < deeds.Count) deeds[n].Go(); }; hero.Buttons.Add(b); if (w.Lead && hero.Lead is null) { hero.Lead = b; hero.Dress(); } if (w.Role == "hear") listen = b;
             }
-            var at = (Button)hero.Buttons[i]; if (at.Content is FontIcon icon) icon.Glyph = w.Text; else if (at.Content as string != w.Text) at.Content = w.Text; if (w.Tip is not null) Called(at, w.Tip);
+            var at = (Button)hero.Buttons[i]; if (at.Content is FontIcon icon) icon.Glyph = w.Text; else if (at.Content as string != w.Text) at.Content = w.Text; if (w.Tip is not null) { Called(at, w.Tip); if (at.Content is string said) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(at, said); }      // words are read out as they stand, a sign by what it does
         }
     }
     static readonly (string Part, string Name)[] Sites = [("steam", "Steam"), ("spotify", "Spotify"), ("wikipedia", "Wikipedia"), ("themoviedb", "TMDB"), ("simkl", "Simkl"), ("anilist", "AniList"), ("myanimelist", "MyAnimeList"), ("openlibrary", "Open Library"), ("apple", "Apple Books"), ("deezer", "Deezer"), ("letterboxd", "Letterboxd"), ("imdb", "IMDb"), ("epicgames", "Epic Games"), ("tvmaze", "TVmaze"), ("igdb", "IGDB")];

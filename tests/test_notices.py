@@ -17,6 +17,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "scripts"), str(Pat
 
 import notices as N  # noqa: E402
 import prefs  # noqa: E402
+import radar  # noqa: E402
 
 NOW = datetime(2026, 3, 4, 12, 0)                   # a Wednesday, at noon
 
@@ -39,6 +40,48 @@ def gift(**more):
 
 def sale(ref, off, until=None):
     return {"id": ref, "title": ref.title(), "off": off, "until": until or iso(days=5)}
+
+
+class Gifts(unittest.TestCase):
+    """The list of gifts is asked for when it changes, whether notifications are on or not."""
+    utc = NOW.astimezone(timezone.utc)
+
+    def due(self, *free, asked, **ahead):
+        now = self.utc + timedelta(**ahead)
+        with mock.patch.dict(radar.STATE, {"tried": 0}):
+            return radar.gifts_due({"free": list(free), "free_at": (self.utc + timedelta(minutes=asked)).timestamp()}, now)
+
+    def test_every_three_hours_while_nothing_moves(self):
+        self.assertFalse(self.due(gift(), asked=0, hours=2))
+        self.assertTrue(self.due(gift(), asked=0, hours=3))
+
+    def test_at_once_when_the_next_gift_begins_or_this_one_ends(self):
+        nxt = gift(title="Mystery Game 11", mystery=True, when="next", **{"from": iso(minutes=30), "until": iso(days=2)})
+        self.assertFalse(self.due(nxt, asked=0, minutes=29))
+        self.assertTrue(self.due(nxt, asked=0, minutes=31))
+        self.assertTrue(self.due(gift(until=iso(minutes=30)), asked=0, minutes=31))
+
+    def test_a_gift_nobody_has_named_yet_is_looked_at_again_and_again(self):
+        now = gift(title="Mystery Game 11", mystery=True, **{"from": iso(), "until": iso(days=1)})
+        self.assertFalse(self.due(now, asked=10, minutes=11))
+        self.assertTrue(self.due(now, asked=10, minutes=12))
+        self.assertFalse(self.due(now, asked=90, minutes=95))              # after an hour, every ten minutes
+        self.assertTrue(self.due(now, asked=90, minutes=100))
+
+    def test_it_is_found_with_notifications_off_and_the_window_can_tell(self):
+        real = datetime.now(timezone.utc)
+        at = lambda **k: (real + timedelta(**k)).isoformat()  # noqa: E731
+        old = {"free": [gift(title="Mystery Game 11", mystery=True, when="next", **{"from": at(minutes=-1), "until": at(days=1)})], "free_at": time.time() - 1800, "events": [1]}
+        new = gift(title="Unbeatable", **{"from": at(minutes=-1), "until": at(days=1)})
+        kept = {}
+        with mock.patch.object(radar, "load_json", lambda p, d=None: kept.get("d", old)), mock.patch.object(radar, "save_json", lambda p, d: kept.update(d=d)), \
+                mock.patch.object(radar, "free_games", lambda lib, have: ([new], [])), mock.patch.dict(radar.STATE, {"tried": 0}):
+            before = radar.gifts()
+            self.assertTrue(radar.fresh_free({"items": []}))
+            self.assertNotEqual(before, radar.gifts())
+            self.assertIn("Unbeatable", radar.gifts())
+            self.assertFalse(radar.fresh_free({"items": []}))              # and then it is left alone
+        self.assertEqual(kept["d"]["events"], [1])
 
 
 class Told(unittest.TestCase):
@@ -79,6 +122,15 @@ class Told(unittest.TestCase):
         self.cal["free"] = [gift(have="g1"), gift(title="Mystery Game", mystery=True), gift(title="Old", until=iso(hours=-1)), gift(title="Next", when="next", **{"from": iso(days=1)})]
         self.assertEqual(self.go(), [])
         self.assertEqual(self.go(days=1, hours=1), ["Next is free to keep"])       # its hour has come, also when the list is still the old one
+
+    def test_a_gift_at_ten_in_the_evening_does_not_wait_for_the_morning(self):
+        self.cal["free"] = [gift(when="next", title="Unbeatable", **{"from": iso(hours=10), "until": iso(hours=34)})]      # Epic changes its gift at 22:00 in Dhaka, and in December every day
+        self.assertEqual(self.go(hours=9), [])
+        self.assertEqual(self.go(hours=10, minutes=1), ["Unbeatable is free to keep"])
+        self.assertEqual(len(self.due(hours=10, minutes=1)), 1)
+        self.cfg["tell"]["late"] = 22                   # who asked for quiet from ten on has it
+        self.s["list"][0]["shown"] = False
+        self.assertEqual(self.due(hours=10, minutes=2), [])
 
     def test_the_first_look_at_the_sales_is_old_news(self):
         self.items, self.cal["deals"] = [thing("hades"), thing("celeste")], [sale("hades", 60)]
@@ -269,7 +321,7 @@ class Told(unittest.TestCase):
         cfg = {}
         prefs.set_tell({"on": True, "cut": 33, "late": 25, "early": 7, "free": "yes", "nonsense": True})(cfg)
         self.assertEqual(cfg["tell"], {"on": True, "early": 7})
-        self.assertEqual((prefs.tell({"tell": "broken"})["cut"], prefs.tell({"tell": {"late": True}})["late"]), (50, 22))
+        self.assertEqual((prefs.tell({"tell": "broken"})["cut"], prefs.tell({"tell": {"late": True}})["late"]), (50, 23))
 
     def test_opening_one(self):
         self.cal["free"] = [gift()]

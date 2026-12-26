@@ -54,7 +54,7 @@ public sealed partial class NoticesView : UserControl, IScreen
         g.Children.Add(frame); g.Children.Add(words); if (!n.Read) { var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 9, Height = 9, Style = Look.Of("LampFill"), VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(dot, 2); g.Children.Add(dot); }
         var b = new Button { Style = Look.Of("Item"), Height = double.NaN, MinHeight = 94, Padding = new(12, 10, 18, 10), Margin = new(-12, 0, -12, 0), CornerRadius = new(12), Content = g }; AutomationProperties.SetName(b, $"{(n.Read ? "" : "New: ")}{n.Title}. {(n.Over ? "This is over." : n.Text)}"); b.Click += (_, _) => _ = Tell.Open(n.Id); return b;
     }
-    static string Sign(string kind) => kind switch { "free" => "\uE719", "deals" => "\uE8EC", "episodes" => "\uE7F4", "music" => "\uE8D6", "marks" => "\uE734", "home" => "\uE80F", _ => "\uE787" };
+    static string Sign(string kind) => kind switch { "free" => "\uE719", "deals" => "\uE8EC", "updates" => "\uE789", "episodes" => "\uE7F4", "music" => "\uE8D6", "marks" => "\uE734", "home" => "\uE80F", _ => "\uE787" };
 
     public Task Fresh() => Load();
     public void Land() { if (acts.Children.OfType<Button>().FirstOrDefault() is { } b) b.Focus(FocusState.Programmatic); }

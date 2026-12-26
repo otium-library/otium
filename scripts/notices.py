@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 import accounts
 import images
 import lookup
+import patches
 import prefs
 import radar
 import shelves as S
@@ -32,7 +33,7 @@ CLOSED = bool(os.environ.get("OTIUM_NEWS"))         # started by Windows for a m
 DAY, KEEP, LATE = 24 * 3600, 120, 3                 # a message is kept 60 days, and shown up to three days late
 FOLLOWED = ("in_progress", "completed")
 KIND = {k: of for k, _, _, of in prefs.TELL}
-MANY = {"free": "{n} games are free to keep", "deals": "{n} games on your wishlist are on sale", "episodes": "{n} new episodes", "releases": "{n} release days", "home": "{n} titles to watch at home",
+MANY = {"free": "{n} games are free to keep", "deals": "{n} games on your wishlist are on sale", "updates": "{n} pieces of news from your games", "episodes": "{n} new episodes", "releases": "{n} release days", "home": "{n} titles to watch at home",
         "sequels": "{n} new seasons and films to look forward to", "music": "{n} new albums", "marks": "{n} milestones"}
 RESOLD = re.compile(r"\bchannel$|^(?:youtube tv|fubo ?tv|philo|sling tv|hulu live tv|tbs|tnt|tru ?tv)$", re.I)       # the same service sold by another shop, and television over the internet
 MARKS = (25, 50, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000)
@@ -90,6 +91,17 @@ def free(rows, told, now):
         before = told.get("free:" + what)
         if b - now < timedelta(hours=24) and before and now - datetime.fromisoformat(before) > timedelta(hours=24):
             yield _made("last:" + what, "free", "game", f"Last chance for {f['title']}", f"Free on {f['store']} until {_until(b, now)}. If you already have it, there is nothing to do.", **more)
+
+
+def updates(rows, now):
+    """What the games you follow have said since you follow them."""
+    for n in rows or []:
+        t = _local(n["at"])
+        if n["at"] <= (n.get("since") or "") or not timedelta() <= now - t <= timedelta(days=LATE):
+            continue
+        app = n["id"].startswith("ios-")
+        yield _made("news:" + n["id"], "updates", "game", f"{n['game']} has an update" if app else f"{n['game']}: {n['title']}", n.get("text") or f"{'New from' if n.get('what') != 'update' else 'What has changed, from'} the makers of the game, {_day(t.date(), now)}.",
+                    url=n["url"], wide=n.get("pic"), poster=n.get("cover") or n.get("icon"), short=n["game"])
 
 
 def deals(rows, by, best, cut, now):
@@ -280,6 +292,8 @@ def look(s, lib, cfg, now):
             radar.fresh_free(lib)
         except (RuntimeError, ValueError, OSError):
             failed = True
+    if "updates" in want:
+        patches.refresh()
     if time.time() - s["daily"] < DAY - 3600 and s.get("asked") == sorted(want):
         return
     plan = [i for i in lib["items"] if i["status"] == "planned" and not i.get("hidden")]
@@ -307,9 +321,9 @@ def weigh(s, lib, cal, cfg, now):
     # Days that were in the calendar are remembered, because it only ever holds the next one: an episode of last night is gone from it this morning.
     now_there = {f"{e.get('id') or e['card']['key']}:{e.get('sub')}": e for e in cal.get("events") or []}
     s["ahead"] = {**{k: e for k, e in s["ahead"].items() if (now.date() - timedelta(days=LATE)).isoformat() <= e["date"] <= now.date().isoformat()}, **now_there}
-    found = {"free": lambda: free(cal.get("free"), s["told"], now), "deals": lambda: deals(cal.get("deals"), by, s["best"], cut, now), "calendar": lambda: calendar(s["ahead"].values(), by, now),
+    found = {"free": lambda: free(cal.get("free"), s["told"], now), "updates": lambda: updates(patches.latest(LATE + 1), now), "deals": lambda: deals(cal.get("deals"), by, s["best"], cut, now), "calendar": lambda: calendar(s["ahead"].values(), by, now),
              "days": lambda: days(known, s["known"], by, now), "music": lambda: albums(got.get("albums"), now), "marks": lambda: marks(lib["items"], s["counts"], now), "year": lambda: year(lib["items"], now)}
-    needs = {"free": {"free"}, "deals": {"deals"}, "calendar": {"episodes", "sequels"}, "days": {"releases", "home"}, "music": {"music"}, "marks": {"marks"}, "year": {"marks"}}
+    needs = {"free": {"free"}, "updates": {"updates"}, "deals": {"deals"}, "calendar": {"episodes", "sequels"}, "days": {"releases", "home"}, "music": {"music"}, "marks": {"marks"}, "year": {"marks"}}
     ready = {"free": "free" in cal, "deals": "deals" in cal, "calendar": bool(cal.get("events")), "days": bool(known), "music": "albums" in got}
     stamp, listed = now.isoformat(timespec="seconds"), {n["key"] for n in s["list"]}
     for name, find in found.items():
@@ -322,7 +336,7 @@ def weigh(s, lib, cal, cfg, now):
             if n["key"] in s["told"] or n["kind"] not in on or n["medium"] and n["medium"] not in mine:
                 continue
             s["told"][n["key"]] = stamp
-            first = n["kind"] not in s["first"] and name not in ("free", "year") and not n["key"].startswith("ep:")
+            first = n["kind"] not in s["first"] and name not in ("free", "year", "updates") and not n["key"].startswith("ep:")
             just = name == "days" and n["ref"] not in s["known"]            # put on your list a moment ago: you know
             if first and n["kind"] != "deals" or just or n["key"] in listed:
                 continue
