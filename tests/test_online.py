@@ -1,5 +1,7 @@
 """Your profile online, the whole way: the real engine, the real service with its real statements, and a stand-in for Google. Nothing leaves this PC."""
 import json
+import socket
+import time
 import unittest
 import urllib.parse
 import urllib.request
@@ -43,7 +45,7 @@ class Online(Clean):
         self.addCleanup(self.nowhere.start)
         for p in (O.TOKEN, O.FILE, me.FILE):
             p.unlink(missing_ok=True)
-        O.NOW.update(mark=None, busy=False, problem="", again=False)
+        O.NOW.update(mark=None, trying=None, busy=False, problem="", again=False, later=0)
         for m in (mock.patch.object(A, "DOOR", self.at), mock.patch.object(cloud, "APP_ID", "APP"), mock.patch.dict(cloud.GOOGLE, {"door": self.google + "/auth", "token": self.google + "/token"}), mock.patch.object(feats, "page", self.game)):
             m.start()
             self.addCleanup(m.stop)
@@ -205,10 +207,58 @@ class Online(Clean):
 
     def test_when_the_service_is_away(self):
         self.signin()
-        with mock.patch.object(A, "DOOR", "http://127.0.0.1:9"):
+        with mock.patch.object(A, "DOOR", "http://127.0.0.1:9"), mock.patch.object(A, "away", lambda: A.Away("cannot be reached")):
             O._quietly()
-        self.assertIn("not reachable", O.page()["problem"])
+        self.assertIn("cannot be reached", O.page()["problem"])
         self.assertTrue(O.page()["on"])
+        self.assertGreater(O.NOW["later"], time.time())                     # looked at again soon, not in six hours
+
+    def test_the_words_say_what_is_wrong(self):
+        with mock.patch.object(socket, "create_connection"):
+            self.assertIn("Your internet works", str(A.away()))
+        with mock.patch.object(socket, "create_connection", side_effect=OSError):
+            self.assertIn("no internet", str(A.away()))
+
+    def test_nobody_signs_in_for_nothing(self):
+        with mock.patch.object(A, "DOOR", "http://127.0.0.1:9"), mock.patch.object(A, "away", lambda: A.Away("cannot be reached")):
+            with self.assertRaisesRegex(RuntimeError, "cannot be reached"):
+                O.act({"op": "signin"}, 8765)
+            with self.assertRaisesRegex(RuntimeError, "cannot be reached"), mock.patch.object(A, "app_id", lambda s: ""):
+                A.signin_begin("mal", 8765)
+        self.assertEqual(O.page()["waiting"], "")
+
+    def test_the_service_goes_away_after_google_said_yes(self):
+        real, silent = O._ask, [True]
+
+        def ask(method, what, *a, **k):
+            if what == "signin" and silent[0]:
+                raise A.Away("cannot be reached")
+            return real(method, what, *a, **k)
+        with mock.patch.object(O, "_ask", ask), mock.patch.object(O, "PAUSE", 0.05):
+            self.signin()
+            self.assertFalse(O.page()["on"])
+            self.assertTrue(O.page()["busy"])
+            self.assertIn("keeps trying", O.page()["problem"])
+            silent[0] = False                                               # it is back: nothing has to be done again
+            for _ in range(100):
+                if O.page()["on"]:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(O.page()["on"])
+            self.assertEqual((O.page()["busy"], O.page()["problem"]), (False, ""))
+
+    def test_it_does_not_try_for_ever_and_can_be_stopped(self):
+        with mock.patch.object(O, "_ask", side_effect=A.Away("cannot be reached")), mock.patch.object(O, "PAUSE", 0.02), mock.patch.object(O, "PATIENCE", 0.2):
+            self.signin()
+            for _ in range(100):
+                if not O.page()["busy"]:
+                    break
+                time.sleep(0.02)
+            self.assertIn("Sign in once more", O.page()["problem"])
+            self.signin()
+            O.act({"op": "cancel"}, 8765)
+            time.sleep(0.1)
+            self.assertEqual((O.page()["busy"], O.page()["on"]), (False, False))
 
 
 if __name__ == "__main__":

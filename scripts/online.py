@@ -33,7 +33,8 @@ USUAL = {"numbers": True, "feats": True, "loved": True, "lately": True, "plan": 
 MODES = ("off", "link", "all")
 NOT_SHOWN = {"hentai", "erotica", "erotic", "adult", "nsfw", "sexual content", "softcore"}       # neither on a public page nor anywhere else we send
 LOCK = threading.RLock()
-NOW = {"mark": None, "busy": False, "problem": "", "again": False}
+NOW = {"mark": None, "trying": None, "busy": False, "problem": "", "again": False, "later": 0}
+PAUSE, PATIENCE = 15, 540          # seconds. The service takes a note from Google for ten minutes
 
 
 class Out(RuntimeError):
@@ -62,9 +63,11 @@ def _ask(method, what, body=None, token=None):
                 why = ""
         if e.code == 401 and token:
             raise Out("Sign in again.") from None
-        raise RuntimeError(why if why and e.code < 500 else "The profiles are not reachable just now. Try again later.") from None
-    except (urllib.error.URLError, OSError, ValueError):
-        raise RuntimeError("The profiles are not reachable just now. Is the internet on?") from None
+        if e.code >= 500:
+            raise accounts.Away("Otium's service has a problem just now. Try again later.") from None
+        raise RuntimeError(why or "Otium's service did not accept that.") from None
+    except (OSError, ValueError):
+        raise accounts.away() from None
 
 
 # ------------------------------------------------------------------ signing in
@@ -76,6 +79,8 @@ def _code(text):
 def begin(port):
     if not offered():
         raise ValueError("profiles are not available yet")
+    accounts.reach()
+    NOW.update(trying=None, problem="")
     mark = NOW["mark"] = {"at": time.time(), "state": secrets.token_urlsafe(24), "verifier": secrets.token_urlsafe(64)[:96], "nonce": secrets.token_urlsafe(32), "back": f"http://127.0.0.1:{port}/signin/google"}
     mark["url"] = cloud.GOOGLE["door"] + "?" + urllib.parse.urlencode({
         "client_id": cloud.app_id(), "redirect_uri": mark["back"], "response_type": "code", "scope": "openid", "state": mark["state"], "nonce": _code(mark["nonce"]),
@@ -96,11 +101,43 @@ def end(q):
     if not q.get("code"):
         raise ValueError("Google gave no permission")
     t = cloud._token({"grant_type": "authorization_code", "code": q["code"], "code_verifier": mark["verifier"], "redirect_uri": mark["back"]})
-    got = _ask("POST", "signin", {"id_token": t.get("id_token"), "nonce": mark["nonce"]})
-    save_json(TOKEN, {"token": got["token"]})
-    save_json(FILE, {"me": got["me"]})
-    NOW.update(problem="", again=True)
+    note = {"id_token": t.get("id_token"), "nonce": mark["nonce"]}
+    NOW["trying"] = mark
+    try:
+        _come_in(note, mark)
+    except accounts.Away:
+        threading.Thread(target=_try_on, args=(note, mark), daemon=True).start()
+        return {"ok": True, "say": "Google said yes, but Otium's service cannot be reached just now. Otium keeps trying for a few minutes by itself. You can close this tab."}
+    except BaseException:
+        NOW["trying"] = None
+        raise
     return {"ok": True}
+
+
+def _come_in(note, mark):
+    got = _ask("POST", "signin", note)
+    if NOW["trying"] is mark:                       # not when you began again or gave up in the meantime
+        save_json(TOKEN, {"token": got["token"]})
+        save_json(FILE, {"me": got["me"]})
+        NOW.update(trying=None, problem="", again=True)
+
+
+def _try_on(note, mark):
+    """The sign-in was fine and only the service was away: it is brought there as soon as it answers, so that nobody has to do it twice."""
+    until, why = time.time() + PATIENCE, "Otium's service could not be reached. Sign in once more later, or on another network."
+    while time.time() < until:
+        time.sleep(PAUSE)
+        if NOW["trying"] is not mark:
+            return
+        try:
+            return _come_in(note, mark)
+        except accounts.Away:
+            continue
+        except (RuntimeError, OSError, ValueError, KeyError, TypeError) as e:
+            why = str(e)
+            break
+    if NOW["trying"] is mark:
+        NOW.update(trying=None, problem=why)
 
 
 # ------------------------------------------------------------------ what is shown
@@ -234,13 +271,15 @@ def send(change=None, ask=False):
 
 
 def _quietly(**k):
-    NOW["busy"] = True
+    NOW.update(busy=True, later=0)
     try:
         send(**k)
         NOW["problem"] = ""
     except Out:
         TOKEN.unlink(missing_ok=True)
         NOW["problem"] = "You were signed out. Sign in again."
+    except accounts.Away as e:
+        NOW.update(problem=str(e), later=time.time() + 600)
     except (RuntimeError, OSError, ValueError) as e:
         NOW["problem"] = str(e)
     finally:
@@ -255,7 +294,7 @@ def keep_up(leaving):
             continue
         marks = tuple(f.stat().st_mtime if f.exists() else 0 for f in (LIBRARY, me.FILE))
         big = time.time() - full > 6 * 3600
-        if NOW["again"] or big or (marks != seen and all(time.time() - m > 90 for m in marks)):
+        if NOW["again"] or 0 < NOW["later"] < time.time() or big or (marks != seen and all(time.time() - m > 90 for m in marks)):
             NOW["again"], seen = False, marks
             if big:
                 full = time.time()
@@ -277,7 +316,7 @@ def page(q=None):
     on, own = signed_in(), st.get("me") or {}
     own = own if on else {}
     shown = own.get("parts") or USUAL
-    return {"offered": offered(), "on": on, "waiting": NOW["mark"]["url"] if NOW["mark"] else "", "busy": NOW["busy"], "problem": NOW["problem"], "handle": own.get("handle") or "", "suggest": suggest(prefs.who()["name"]), "mode": own.get("mode") or "off",
+    return {"offered": offered(), "on": on, "waiting": NOW["mark"]["url"] if NOW["mark"] else "", "busy": NOW["busy"] or bool(NOW["trying"]), "problem": "Google said yes. Otium's service cannot be reached just now, so Otium keeps trying for a few minutes." if NOW["trying"] else NOW["problem"], "handle": own.get("handle") or "", "suggest": suggest(prefs.who()["name"]), "mode": own.get("mode") or "off",
             "link": own.get("link") or "", "down": bool(own.get("down")), "site": re.sub(r"^https?://", "", accounts.DOOR) + "/u/", "apart": [{"key": k, "label": t} for k, t in sorted(apart().items(), key=lambda x: x[1].lower())], "parts": [{"key": k, "label": a, "text": b, "on": bool(shown.get(k))} for k, a, b in PARTS],
             "when": accounts._ago(time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(st["when"]))) if on and st.get("when") else ""}
 
@@ -290,7 +329,7 @@ def act(b, port):
         _keep_off(b.get("id"), bool(b.get("on")))
         return {"ok": True}
     if op == "cancel":
-        NOW["mark"] = None
+        NOW.update(mark=None, trying=None)
         return {"ok": True}
     if op == "out":
         try:

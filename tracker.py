@@ -275,7 +275,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape")tell("close")});f.onload=()=>
 addEventListener("message",e=>{if(e.origin===site)try{if(JSON.parse(e.data).event==="onError")tell("blocked")}catch{}})</script>"""
 SIGNED = """<!doctype html><meta charset="utf-8"><title>Otium</title><style>body{background:#0b0b0e;color:#fff;font:17px/1.5 "Segoe UI",sans-serif;display:grid;place-items:center;height:100vh;margin:0}</style><p id="t">One moment.</p>
 <script>const q=Object.fromEntries(new URLSearchParams(location.hash.slice(1)||location.search));history.replaceState(null,"",location.pathname);
-fetch("/api/signin-end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...q,service:location.pathname.split("/").pop()})}).then(r=>r.json()).then(d=>{t.textContent=d.ok?"You are signed in. Close this tab and go back to the app.":"That did not work: "+d.error}).catch(()=>{t.textContent="The app is not open. Open it and sign in again."})</script>"""
+fetch("/api/signin-end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...q,service:location.pathname.split("/").pop()})}).then(r=>r.json()).then(d=>{t.textContent=d.ok?d.say||"You are signed in. Close this tab and go back to the app.":"That did not work: "+d.error}).catch(()=>{t.textContent="The app is not open. Open it and sign in again."})</script>"""
 
 
 def find_anywhere(q):

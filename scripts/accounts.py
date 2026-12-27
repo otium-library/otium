@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import threading
 import time
 import urllib.error
@@ -427,6 +428,7 @@ def signin_begin(service, port):
     if service == "anilist":
         mark["url"] = "https://anilist.co/api/v2/oauth/authorize?" + urllib.parse.urlencode({"client_id": cid, "response_type": "token"})
     elif not cid:                                       # through the service that keeps the secret. The proof stays here until the end, so nobody else can use the answer
+        reach()
         proof = base64.urlsafe_b64encode(hashlib.sha256(mark["verifier"].encode()).digest()).decode().rstrip("=")
         mark["url"] = f"{DOOR}/api/mal/begin?" + urllib.parse.urlencode({"port": port, "state": mark["state"], "challenge": proof})
     else:
@@ -464,6 +466,31 @@ def _keep(d):
     return {"access_token": d.get("access_token"), "refresh_token": d.get("refresh_token"), "expires_at": time.time() + int(d.get("expires_in") or 0)}
 
 
+class Away(RuntimeError):
+    """Otium's service gave no answer. It may come back by itself."""
+
+
+def away():
+    """What to say when the service is silent. Some networks do not lead to it although the internet works, so that is looked at first."""
+    for host in ("www.google.com", "api.github.com"):
+        try:
+            socket.create_connection((host, 443), 4).close()
+            return Away("Your internet works, but Otium's service cannot be reached from here just now. Try again later, or on another network.")
+        except OSError:
+            continue
+    return Away("There is no internet just now.")
+
+
+def reach():
+    """Before a browser is opened for something that ends at the service: does it answer? Nobody should sign in for nothing."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"{DOOR}/look/otium.svg", headers={"User-Agent": C.UA}), timeout=5).close()
+    except urllib.error.HTTPError as e:
+        e.close()                                       # an answer all the same
+    except (OSError, ValueError):
+        raise away() from None
+
+
 def _door(what, body):
     req = urllib.request.Request(f"{DOOR}/api/mal/{what}", data=json.dumps(body).encode(), headers={"User-Agent": C.UA, "Content-Type": "application/json"})
     try:
@@ -474,8 +501,10 @@ def _door(what, body):
         if e.code == 400:                               # no longer allowed: sign in again
             return {}
         raise RuntimeError("MyAnimeList did not answer") from None
-    except (OSError, ValueError):
-        raise RuntimeError("could not reach the sign-in for MyAnimeList") from None
+    except OSError:
+        raise away() from None
+    except ValueError:
+        raise RuntimeError("MyAnimeList did not answer") from None
 
 
 def _mal_token(form):

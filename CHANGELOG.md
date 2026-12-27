@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.0-beta.2
+- Signing in for a profile, or to MyAnimeList, first looks whether Otium's service answers. Some networks do not lead to it although the internet works, and you were sent to Google for nothing.
+- If the service goes away after Google said yes, Otium keeps trying for a few minutes by itself. You do not have to sign in again.
+- The message says what is wrong: no internet at all, or a network that does not reach the service.
+- A profile that could not be brought up to date is tried again after ten minutes, not after hours.
+
 ## 3.7.0-beta.1
 - Your profile online, if you want one: a page with your achievements, favourites, numbers and what you finished lately, at an address of your own that opens in any browser. It is in Settings, "Your profile online", and "Share" on your profile leads there.
 - You decide what is on it, part by part, and whether everybody can open it or only people with your link. It is off until you switch it on. "Keep off my profile" in the menu of a title leaves that one out.
