@@ -218,6 +218,24 @@ public sealed partial class Look : ResourceDictionary
         s.ChangeView(b.TransformToVisual(row).TransformPoint(default).X + b.ActualWidth / 2 - s.ViewportWidth / 2, null, null, true);
     });
 
+    /// The logo of a site, from Assets/Brands/<key>.png, in black on a tile in your colour. A site without one there gets a sign for what it is about. Not a letter: that looks like a wrong logo.
+    /// Only for the eye: the name always stands beside it.
+    public static Border Brand(string key, double size = 36)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "Assets", "Brands", key + ".png");
+        var tile = new Border { Width = size, Height = size, CornerRadius = new(size / 4), Background = Prefs.Brush, VerticalAlignment = VerticalAlignment.Center };
+        if (key != "" && File.Exists(file)) tile.Child = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file)) { DecodePixelType = Microsoft.UI.Xaml.Media.Imaging.DecodePixelType.Logical, DecodePixelWidth = (int)size }, Stretch = Stretch.Uniform };
+        else tile.Child = new FontIcon { Glyph = key switch { "steam" or "epic" => "\uE7FC", "imdb" or "letterboxd" => "\uE8B2", "anilist" or "mal" => "\uE7F4", "spotify" => "\uE8D6", "duolingo" => "\uE774", "tmdb" => "\uE8D7", _ => "\uE71B" }, FontSize = size * 0.5, Foreground = new SolidColorBrush(Prefs.Dark), IsTextScaleFactorEnabled = false };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile.Child, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return tile;
+    }
+    /// "Sign in with Google" as Google draws it: their picture, at their size. How it looks is theirs to say, so nothing is drawn by us.
+    public static Button Google(Action click)
+    {
+        var b = Button("", "Act", click); b.Width = 180; b.Height = 40; b.Padding = new(0); b.CornerRadius = new(20); b.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        b.Content = new Image { Width = 180, Height = 40, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Brands", Prefs.Light ? "google-light.png" : "google-dark.png"))) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, "Sign in with Google"); return b;
+    }
     public static Button Button(string text, string style, Action click)
     {
         var b = new Button { Content = text, Style = Of(style) }; b.Click += (_, _) => click(); Press(b); return b;

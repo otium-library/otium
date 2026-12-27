@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.7.0-beta.3
+- Profiles of other people open inside Otium. "Find a profile" in the menu under your picture, or "Profiles" in the search, finds them by name or address. Paste a link somebody sent you and it opens too.
+- On a profile, a check marks what you also have, and every title Otium knows opens like any other.
+- Only people who chose "Everybody" can be found. A link somebody sent you goes to Otium's service only, and is not kept in your recent searches.
+- A profile is found by any word of its name, not only the first.
+- The accounts have tiles in your colour, with the logo of each service on it. A small sign beside the words says whether an account is connected or needs a look.
+- "Sign in with Google" is the button you know from other apps.
+
 ## 3.7.0-beta.2
 - Signing in for a profile, or to MyAnimeList, first looks whether Otium's service answers. Some networks do not lead to it although the internet works, and you were sent to Google for nothing.
 - If the service goes away after Google said yes, Otium keeps trying for a few minutes by itself. You do not have to sign in again.

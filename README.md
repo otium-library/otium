@@ -414,6 +414,7 @@ otium/
 | `patches.py`, `recent.py` | News of the games you follow, and your recent searches |
 | `notices.py` | What is worth telling you, and when |
 | `online.py` | Your profile online: what is shown, and keeping it up to date |
+| `others.py` | Profiles of other people in the app: the search for them, and their page |
 | `cloud.py`, `vault.py`, `updates.py`, `prefs.py`, `me.py` | Online sync, locked sign-ins, new versions, your settings, and your plans and history |
 
 [AI-CONTEXT.md](AI-CONTEXT.md) goes deeper: how the parts work together, and the rules that are easy to miss.
@@ -498,4 +499,4 @@ Bug reports, ideas and code are all welcome.
 
 ## Licence
 
-[MIT](LICENSE). This product uses the TMDB API but is not endorsed or certified by TMDB. Otium is not affiliated with any of the sites and shops it reads. Titles, covers and pictures belong to their owners.
+[MIT](LICENSE). This product uses the TMDB API but is not endorsed or certified by TMDB. Otium is not affiliated with any of the sites and shops it reads. Titles, covers, pictures, names and logos belong to their owners; see [THIRD-PARTY.md](THIRD-PARTY.md).

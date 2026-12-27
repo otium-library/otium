@@ -59,7 +59,7 @@ public sealed partial class WelcomeView : UserControl, IScreen
     /// Somebody who has Otium on another PC skips all of this: one sign-in, and the library is here.
     StackPanel Elsewhere()
     {
-        var words = new TextBlock { Text = "Do you have Otium on another PC?", FontSize = 14, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 }; var on = Look.Button("Sign in with Google", "Small", () => _ = Cloud.SignIn()); var there = false;
+        var words = new TextBlock { Text = "Do you have Otium on another PC?", FontSize = 14, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 380 }; var on = Look.Google(() => _ = Cloud.SignIn()); var there = false;
         async void Heard()
         {
             if (there || Cloud.Now is not { } d) return;

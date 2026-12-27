@@ -9,7 +9,7 @@ namespace Otium;
 /// Your picture in a circle. Without one: your initial on the accent colour.
 public sealed partial class Face : UserControl
 {
-    readonly Microsoft.UI.Xaml.Shapes.Ellipse round = new(); readonly TextBlock letter; readonly FontIcon nobody; readonly double size; string shown = "";
+    readonly Microsoft.UI.Xaml.Shapes.Ellipse round = new(); readonly TextBlock letter; readonly FontIcon nobody; readonly double size; string shown = ""; bool other;
     public Face(double size)
     {
         this.size = size; Width = Height = size; IsTabStop = false; var ink = new SolidColorBrush(Prefs.Dark);
@@ -19,9 +19,15 @@ public sealed partial class Face : UserControl
         Show();
     }
     /// As it is known now. The same picture is not read twice.
+    /// Somebody else's: their picture, or the first letter of their name.
+    public void Show(string who, string? file)
+    {
+        other = true; letter.Text = who == "" ? "" : System.Globalization.StringInfo.GetNextTextElement(who).ToUpper(); Look.Show(nobody, who == "");
+        round.Fill = file is null ? null : new ImageBrush { Stretch = Stretch.UniformToFill, ImageSource = Art.Fill(file, size, size) };
+    }
     public void Show()
     {
-        if (MainWindow.Now is null) return;               // the bar makes one before there is a window
+        if (MainWindow.Now is null || other) return;               // the bar makes one before there is a window
         var s = MainWindow.Now.State; letter.Text = s.Name == "" ? "" : s.Name[..1].ToUpper(); Look.Show(nobody, s.Name == ""); if (shown == s.Pic) return; shown = s.Pic;
         round.Fill = Prefs.Own(s.Pic) is { } file ? new ImageBrush { Stretch = Stretch.UniformToFill, ImageSource = Art.Fill(file, size, size) } : null;
     }
@@ -58,9 +64,10 @@ public sealed partial class ProfileHead : UserControl
         root.Children.Add(back); root.Children.Add(veil); root.Children.Add(shade = new Border { Background = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1), GradientStops = { top, under, middle, low, end } } }); root.Children.Add(words); Content = root;
         SizeChanged += (_, e) => { root.Clip = card ? null : new RectangleGeometry { Rect = new(0, 0, e.NewSize.Width, e.NewSize.Height) }; };
     }
-    public async Task Show(ProfileData d)
+    /// `pic`: where the picture of somebody else is. Without it this is you.
+    public async Task Show(ProfileData d, string? pic = null)
     {
-        name.Text = d.Name == "" ? "You" : d.Name; Look.Put(bio, d.Bio); Look.Put(line, card ? "" : d.Line); face.Show();
+        name.Text = d.Name == "" ? "You" : d.Name; Look.Put(bio, d.Bio); Look.Put(line, card ? "" : d.Line); if (pic is null) face.Show(); else { face.Show(d.Name, null); _ = Theirs(d.Name, pic); }
         var want = d.Banner == "auto" ? d.Art : d.Banner; if (want == drawn) return; drawn = want; var me = ++turn;
         var path = Prefs.Own(d.Banner) ?? (d.Banner == "auto" ? await Art.File_(d.Art, first: true) : null); if (me != turn) return;
         wide = path is not null; if (!card) root.Height = wide ? 380 : double.NaN; words.Margin = card ? new(24, 24, 24, 22) : wide ? new(56, 84, 56, 26) : new(56, 84, 56, 0);
@@ -72,6 +79,7 @@ public sealed partial class ProfileHead : UserControl
         back.Source = path is null ? null : Art.Fill(path, card ? 860 : Math.Clamp(ActualWidth, 640, 1600), card ? 236 : 380);
         if (path is not null) Motion.FadeIn(back, 420); Painted?.Invoke();
     }
+    async Task Theirs(string who, string url) { if (await Art.File_(url, first: true) is { } file) face.Show(who, file); }
     /// Out of sight the banner is let go; the next Show brings it back.
     public void Sleep() { turn++; drawn = "-"; back.Source = null; }
 }

@@ -60,8 +60,9 @@ export const open = (hash, who, now) => sql("insert into doors (hash, who, at) v
 export const behind = async (hash) => (await one("select who from doors where hash = $1", [hash]))?.who || null;
 export const shut = (hash) => sql("delete from doors where hash = $1", [hash]);
 
-export const search = (text) => sql(`select handle, name, about, stamp from people where mode = 'all' and down = 0 and (handle like $1 escape '!' or lower(name) like $1 escape '!') order by handle limit 20`,
-  [text.toLowerCase().replace(/[!%_]/g, "!$&") + "%"]);
+/// By the beginning of the address, or of any word of the name.
+export const search = (text) => sql(`select handle, name, about, stamp from people where mode = 'all' and down = 0 and (handle like $1 escape '!' or lower(name) like $1 escape '!' or lower(name) like $2 escape '!') order by handle limit 20`,
+  ["", "% "].map((before) => before + text.toLowerCase().replace(/[!%_]/g, "!$&") + "%"));
 
 export async function report(id, who, reason, words, now) {
   if (Number((await one("select count(*) as n from reports where who = $1", [who])).n) < 20) await sql("insert into reports (id, who, reason, words, at) values ($1, $2, $3, $4, $5)", [id, who, reason, words, now]);

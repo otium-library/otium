@@ -136,7 +136,7 @@ public sealed partial class MainWindow : Window
         var me = new Button { Style = Look.Of("Item"), Height = 68, Padding = new(10, 0, 10, 0), Content = head }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(me, "Your profile"); me.Click += (_, _) => { fly.Hide(); Profile(); }; list.Children.Add(me);
         list.Children.Add(new Border { Height = 1, Background = Look.Ink(0x1C), Margin = new(10, 6, 10, 6) });
         if (Updates.Now is { State: "ready" } u) One("\uE896", u.Stuck != "" ? $"Install version {u.Version}" : $"Restart for version {u.Version}", null, () => _ = u.Stuck != "" ? Updates.ByHand() : Updates.Restart());
-        One("\uE77B", "Your profile", null, Profile); var news = One("\uEA8F", "Notifications", New(), Notices); string? New() => State.News > 0 ? $"{State.News:N0} new" : null; One("\uE713", "Settings", null, () => Settings("look")); One("\uE71B", "Accounts", State.Bad > 0 ? State.Bad == 1 ? "1 needs a look" : $"{State.Bad} need a look" : null, Accounts);
+        One("\uE77B", "Your profile", null, Profile); if (State.Online) One("\uE716", "Find a profile", null, Others); var news = One("\uEA8F", "Notifications", New(), Notices); string? New() => State.News > 0 ? $"{State.News:N0} new" : null; One("\uE713", "Settings", null, () => Settings("look")); One("\uE71B", "Accounts", State.Bad > 0 ? State.Bad == 1 ? "1 needs a look" : $"{State.Bad} need a look" : null, Accounts);
         var sites = One("\uE895", "Update my sites", Left(), Sites); string? Left() => State.Todo > 0 ? $"{State.Todo:N0} to do" : null;
         _ = Count(); async Task Count() { await Attention(); Say_(sites, "Update my sites", Left()); Say_(news, "Notifications", New()); }
         static void Say_(Button b, string name, string? end) { if (b.Content is Grid g && g.Children.Last() is TextBlock t) { t.Text = end ?? ""; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, end is null ? name : $"{name}, {end}"); } }
@@ -145,6 +145,8 @@ public sealed partial class MainWindow : Window
     }
     public void Sites() { if (view is not SitesView) Push(() => new SitesView()); }
     void Profile() { if (view is not ProfileView) Push(() => new ProfileView()); }
+    /// Profiles of other people: by name, or with the link they sent.
+    public void Others() { if (view is SearchView s) s.For("profile"); else Push(() => new SearchView("", "profile")); }
     public void Notices() { if (view is NoticesView n) _ = n.Fresh(); else Push(() => new NoticesView()); }
     /// Where a message leads.
     public void Follow(NoticeWay to)
@@ -181,7 +183,7 @@ public sealed partial class MainWindow : Window
     async void After(UserControl last, Action then) { last.IsHitTestVisible = false; if (Look.Motion) await Task.Delay(330); last.IsHitTestVisible = true; if (view != last) then(); }
     void Mark()
     {
-        var own = view is ProfileView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView;        // these belong to no section
+        var own = view is ProfileView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView or OthersView;        // these belong to no section
         foreach (RadioButton t in Tabs.Children) t.IsChecked = !own && (string)t.Tag == mode;
         Look.Show(ring, view is ProfileView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = veil; SearchButton.Foreground = ink;
         var field = (view as SearchView)?.Field; if (Asking.Children.FirstOrDefault() != field) { Asking.Children.Clear(); if (field is not null) Asking.Children.Add(field); }
@@ -303,7 +305,7 @@ public sealed partial class MainWindow : Window
     public void Page(Tile t, UIElement? cover = null)
     {
         if (t.Id is null && t.Key is null) return;
-        (view as SearchView)?.Keep(t); Motion.Take("cover", cover ?? Look.Picture(t.Holder)); Push(() => new TitleView(t), t);
+        (view as SearchView)?.Keep(t); Motion.Take("cover", cover ?? Look.Picture(t.Holder)); Push(() => t.Kind == "profile" ? new OthersView(t) : new TitleView(t), t);
     }
     public void List(string query) => Push(() => new ListView_(query));
     void OnSearch(object sender, RoutedEventArgs e) { if (view is SearchView s) s.Land(); else Push(() => new SearchView("")); }

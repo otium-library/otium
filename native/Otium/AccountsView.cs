@@ -10,8 +10,9 @@ namespace Otium;
 /// One account: a line that says how it stands, and everything needed to connect it when you open it.
 public sealed partial class AccountRow : UserControl
 {
-    readonly StackPanel more = new() { Spacing = 16, Margin = new(30, 4, 0, 22), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
-    readonly Border dot = new() { Width = 10, Height = 10, CornerRadius = new(5), VerticalAlignment = VerticalAlignment.Center };
+    readonly StackPanel more = new() { Spacing = 16, Margin = new(56, 4, 0, 22), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
+    readonly ContentControl logo = new() { Width = 36, Height = 36, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center }; string worn = "";
+    readonly FontIcon sign = new() { FontSize = 14, Width = 16, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock name = new() { FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, group = new() { FontSize = 13, Opacity = Prefs.Soft }, line = new() { FontSize = 14, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly Button open;
     readonly AccountsView owner;
@@ -24,7 +25,8 @@ public sealed partial class AccountRow : UserControl
         var head = new Grid { ColumnSpacing = 20, MinHeight = 72 }; head.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); head.ColumnDefinitions.Add(new() { Width = new(190) }); head.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); head.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, group } };
         open = Look.Button("", "Small", Press); open.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(words, 1); Grid.SetColumn(line, 2); Grid.SetColumn(open, 3); head.Children.Add(dot); head.Children.Add(words); head.Children.Add(line); head.Children.Add(open);
+        var how = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { sign, line } }; Grid.SetColumn(line, 1); Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(sign, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Grid.SetColumn(words, 1); Grid.SetColumn(how, 2); Grid.SetColumn(open, 3); head.Children.Add(logo); head.Children.Add(words); head.Children.Add(how); head.Children.Add(open);
         Content = new StackPanel { Children = { head, more, new Border { Height = 1, Background = Look.Ink(0x1C) } } };
         AllowDrop = true;
         DragOver += (_, e) => { if (a.File) { e.AcceptedOperation = DataPackageOperation.Copy; e.DragUIOverride.Caption = $"Read it into {a.Name}"; } };
@@ -44,7 +46,8 @@ public sealed partial class AccountRow : UserControl
     static TextBlock Soft(string t) => new() { Text = t, Style = Look.Of("Soft"), TextWrapping = TextWrapping.Wrap };
     void Draw(bool force)
     {
-        dot.Background = a.State switch { "ok" => Tone(120, 214, 150), "bad" => Tone(240, 170, 90), "busy" => Tone(140, 180, 255), _ => Look.Ink(0x40) }; static SolidColorBrush Tone(byte r, byte g, byte b) => new(Prefs.On(Color.FromArgb(255, r, g, b)));
+        if (worn != a.Key) { worn = a.Key; logo.Content = Look.Brand(a.Key); }
+        (sign.Glyph, sign.Foreground) = a.State switch { "ok" => ("\uE73E", Tone(120, 214, 150)), "bad" => ("\uE7BA", Tone(240, 170, 90)), "busy" => ("\uE895", Tone(140, 180, 255)), _ => ("", Look.Ink(0x40)) }; Look.Show(sign, sign.Glyph != ""); static SolidColorBrush Tone(byte r, byte g, byte b) => new(Prefs.On(Color.FromArgb(255, r, g, b)));
         name.Text = a.Name; group.Text = a.Group; line.Text = a.State == "bad" && a.Count > 0 ? a.Line + ". The last update failed" : a.Line;
         open.Content = wide ? "Close" : a.State is "ok" or "bad" ? "Manage" : a.State == "extra" ? "Add a key" : a.State == "busy" ? "Show" : "Connect"; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{open.Content} {a.Name}");
         Look.Show(more, wide);
@@ -139,7 +142,7 @@ public sealed partial class AccountsView : UserControl
 
     public AccountsView()
     {
-        Content = list; poll.Tick += (_, _) => _ = Load(); Loaded += (_, _) => _ = Load(); Unloaded += (_, _) => poll.Stop();
+        Content = new StackPanel { Children = { list, new TextBlock { Text = "The logos belong to their owners and only show which service is meant. Otium is not made or endorsed by any of them.", Style = Look.Of("Soft"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new(0, 16, 0, 0) } } }; poll.Tick += (_, _) => _ = Load(); Loaded += (_, _) => _ = Load(); Unloaded += (_, _) => poll.Stop();
     }
     public async Task Load()
     {

@@ -37,6 +37,7 @@ import lookup  # noqa: E402
 import me  # noqa: E402
 import notices  # noqa: E402
 import online  # noqa: E402
+import others  # noqa: E402
 import patches  # noqa: E402
 import outbox  # noqa: E402
 import pages  # noqa: E402
@@ -259,7 +260,7 @@ def set_look(b):
     return {"ok": True}
 
 
-READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: pages.search(q, lambda: world.read(library(), me.load())), "/api/profile": lambda q: pages.profile(accounts.overview()),
+READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: others.search(q, lambda: world.read(library(), me.load())), "/api/person": lambda q: others.page(q, library()), "/api/profile": lambda q: pages.profile(accounts.overview()),
         "/api/accounts": lambda q: {"accounts": accounts.overview()}, "/api/preview": lambda q: {"url": lookup.preview(q["id"])}, "/api/episodes": lambda q: episodes.page(q, pages.tmdb_key()), "/api/feats": lambda q: feats.page(q, library()), "/api/known": pages.known, "/api/covers": pages.cover_page, "/api/also": pages.also, "/api/fun": lambda q: fun.front(library(), prefs.kinds()), "/api/spin": fun_spin, "/api/duel": lambda q: fun.duel(q, library(), prefs.kinds()),
         "/api/quiz": lambda q: fun.quiz(q, library(), prefs.kinds(), pages.tmdb_key()), "/api/songs": lambda q: fun.songs(q, library()), "/api/update": updates.page, "/api/pulse": lambda q: {"gifts": stirred()}, "/api/news": game_news, "/api/outbox": outbox.page, "/api/notices": notices.page, "/api/cloud": cloud.page, "/api/online": online.page,
         "/api/logo": lambda q: {"url": shelves.logo(q["key"], (load_config().get("tmdb") or {}).get("api_key"))}}

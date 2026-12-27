@@ -11,6 +11,7 @@ import re
 import ssl
 import threading
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
@@ -25,6 +26,7 @@ HOSTS = ("steamstatic.com", "store-images.s-microsoft.com", "scdn.co", "spotifyc
 AGENT = "Mozilla/5.0 (Otium/3.7)"
 PLAIN = AGENT[13:-1] + " (desktop app)"           # MangaDex asks whatever is not a browser not to begin like one, and shows it a bot test otherwise
 ONE = {h: threading.Semaphore(2) for h in ("upload.wikimedia.org", "thumb.wikimedia.org")}     # these turn away whoever fetches many pictures at once
+OWN: list = []                       # (whether it is theirs, how to get it): pictures that come from Otium's own service
 LOCKS: dict = {}
 IDLE: dict = {}                       # host -> connections that are open and free
 MOVED: dict = {}                      # a host that always sends you to another one: go there at once
@@ -37,6 +39,8 @@ SMALLER = [(re.compile(a), b) for a, b in (
 
 
 def allowed(url):
+    if any(theirs(url or "") for theirs, _ in OWN):
+        return True
     host = urlsplit(url or "").netloc
     return (url or "").startswith("https://") and any(host == h or host.endswith("." + h) for h in HOSTS)
 
@@ -191,6 +195,13 @@ def _elsewhere(url):
 
 
 def _download(url):
+    for theirs, get in OWN:
+        if theirs(url):
+            try:
+                return get(url)
+            except urllib.error.HTTPError as e:
+                with e:
+                    raise (Missing if e.code in (404, 410) else ValueError)(f"HTTP {e.code}") from None
     if urllib.request.getproxies().get("https"):          # behind a company proxy only the standard way knows the road
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": agent(urlsplit(url).netloc, AGENT)}), timeout=40) as r:
             return r.read(), r.headers.get("Content-Type", "")

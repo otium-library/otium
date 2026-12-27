@@ -27,6 +27,12 @@ public sealed partial class ProfileView : UserControl, IScreen
         scroll.ViewChanged += (_, _) => Moved?.Invoke(); rows.ElementPrepared += Look.RowReady; SizeChanged += (_, _) => { if (halves is not null) Fold(halves); }; _ = Load();
     }
     static TextBlock T(string text, double size, double opacity = 1, bool bold = false) => new() { Text = text, FontSize = size, Opacity = opacity, FontWeight = bold ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
+    public static UIElement Figures(List<Figure> all)
+    {
+        var line = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 190, ItemHeight = 84 };
+        foreach (var s in all) { var p = new StackPanel(); var n = new TextBlock { Text = s.N.ToString("N0"), FontFamily = Look.Poster, FontSize = 46, LineHeight = 46, LineStackingStrategy = LineStackingStrategy.BlockLineHeight }; Motion.Count(n, s.N); p.Children.Add(n); p.Children.Add(T(s.Label, 13.5, 0.7)); line.Children.Add(p); }
+        return line;
+    }
     async Task Load()
     {
         var d = await Engine.Get("profile", Wire.Default.ProfileData);
@@ -36,9 +42,7 @@ public sealed partial class ProfileView : UserControl, IScreen
 
         if (d.Stats.Count > 0)
         {
-            var line = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 190, ItemHeight = 84 };
-            foreach (var s in d.Stats) { var p = new StackPanel(); var n = new TextBlock { Text = s.N.ToString("N0"), FontFamily = Look.Poster, FontSize = 46, LineHeight = 46, LineStackingStrategy = LineStackingStrategy.BlockLineHeight }; Motion.Count(n, s.N); p.Children.Add(n); p.Children.Add(T(s.Label, 13.5, 0.7)); line.Children.Add(p); }
-            body.Children.Add(line);
+            body.Children.Add(Figures(d.Stats));
         }
         halves = new Grid { ColumnSpacing = 72, RowSpacing = 40 }; halves.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); halves.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); halves.RowDefinitions.Add(new() { Height = GridLength.Auto }); halves.RowDefinitions.Add(new() { Height = GridLength.Auto });
         var at = 0; void Half(UIElement e) { Grid.SetColumn((FrameworkElement)e, at % 2); Grid.SetRow((FrameworkElement)e, at / 2); halves.Children.Add(e); at++; }

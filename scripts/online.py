@@ -49,11 +49,11 @@ def signed_in():
     return bool((load_json(TOKEN, {}) or {}).get("token"))
 
 
-def _ask(method, what, body=None, token=None):
+def _ask(method, what, body=None, token=None, missing=None, wait=25):
     head = {"User-Agent": C.UA, "Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
     req = urllib.request.Request(f"{accounts.DOOR}/api/people/{what}", data=None if body is None else json.dumps(body).encode(), headers=head, method=method)
     try:
-        with cloud.OPEN.open(req, timeout=25) as r:         # never follows to another address: the key goes along
+        with cloud.OPEN.open(req, timeout=wait) as r:         # never follows to another address: the key goes along
             return json.loads(r.read(2_000_000))
     except urllib.error.HTTPError as e:
         with e:
@@ -63,6 +63,8 @@ def _ask(method, what, body=None, token=None):
                 why = ""
         if e.code == 401 and token:
             raise Out("Sign in again.") from None
+        if e.code == 404 and missing:
+            raise missing from None
         if e.code >= 500:
             raise accounts.Away("Otium's service has a problem just now. Try again later.") from None
         raise RuntimeError(why or "Otium's service did not accept that.") from None

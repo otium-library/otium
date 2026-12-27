@@ -257,17 +257,19 @@ public sealed partial class SearchView : UserControl, IScreen
     public double Down => scroll.VerticalOffset;
     public event Action? Moved;
 
-    public SearchView(string text)
+    public SearchView(string text, string kind = "")
     {
+        this.kind = kind;
         Field.Children.Add(box); Field.Children.Add(new FontIcon { Glyph = "\uE721", FontSize = 14, Opacity = 0.8, Margin = new(17, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false });
         all.Children.Add(lately); all.Children.Add(best); all.Children.Add(rows); all.Children.Add(message); all.Children.Add(wait); rows.ElementPrepared += Look.RowReady; rows.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(220) };
         wait.Slow += () => { if (message.Text == "Looking everywhere") message.Text = "Looking everywhere. This takes longer than usual"; };
         scroll.Content = all; var page = new Grid { Background = new SolidColorBrush(Ground), RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { kinds, scroll } }; Grid.SetRow(scroll, 1); Content = page;      // the kinds stay where they are while the answers move
         scroll.ViewChanged += (_, _) => Moved?.Invoke();
-        foreach (var (k, l) in new[] { ("", "Everything"), ("movie", "Movies"), ("tv", "TV"), ("anime", "Anime"), ("game", "Games"), ("manga", "Manga"), ("book", "Books"), ("music", "Music"), ("person", "People") })
+        foreach (var (k, l) in new[] { ("", "Everything"), ("movie", "Movies"), ("tv", "TV"), ("anime", "Anime"), ("game", "Games"), ("manga", "Manga"), ("book", "Books"), ("music", "Music"), ("person", "People"), ("profile", "Profiles") })
         {
-            var b = new RadioButton { Content = l, Style = Look.Of("Pill"), GroupName = "searchkind", IsChecked = k == "" };
-            b.Checked += (_, _) => { if (kind != k) { kind = k; _ = Go(); } }; kinds.Children.Add(b);
+            if (k == "profile" && !MainWindow.Now.State.Online) continue;
+            var b = new RadioButton { Content = l, Style = Look.Of("Pill"), GroupName = "searchkind", IsChecked = k == kind, Tag = k };
+            b.Checked += (_, _) => { if (this.kind != k) { this.kind = k; _ = Go(); } }; kinds.Children.Add(b);
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, "Name to search");
         typing.Tick += (_, _) => { typing.Stop(); scroll.ChangeView(null, 0, null, true); _ = Go(); };
@@ -279,6 +281,8 @@ public sealed partial class SearchView : UserControl, IScreen
         };
         box.Text = text; _ = Go();
     }
+    public void For(string k) { foreach (RadioButton b in kinds.Children) if ((string)b.Tag == k) b.IsChecked = true; Land(); }
+    const string Who = "Type a name or an address, or paste the link somebody sent you. Only people who chose \u201CEverybody\u201D for their profile can be found by name.";
     async Task Go()
     {
         var text = box.Text.Trim(); var me = ++turn;
@@ -286,10 +290,10 @@ public sealed partial class SearchView : UserControl, IScreen
         {
             wait.Done(); rows.Opacity = 1; message.Text = ""; best.Show(null); var none = await Engine.Get("find?q=&kind=" + kind, Wire.Default.SearchData);
             if (me != turn || none is null) return;
-            browsing = true; foreach (var r in none.Rows) r.Ready(); got = [.. none.Rows]; if (!asleep) rows.ItemsSource = got; Lately(none.Recent); return;
+            browsing = true; foreach (var r in none.Rows) r.Ready(); got = [.. none.Rows]; if (!asleep) rows.ItemsSource = got; Lately(none.Recent); if (kind == "profile") message.Text = Who; return;
         }
         Look.Show(lately, false); if (browsing) { browsing = false; got = []; rows.ItemsSource = null; }        // the genres are no answer: they make room at once
-        message.Text = "Looking everywhere"; if (got.Count == 0) wait.Show(); else _ = Pale(me);
+        message.Text = kind == "profile" ? "Looking for profiles" : "Looking everywhere"; if (got.Count == 0) wait.Show(); else _ = Pale(me);
         for (var n = 0; n < 15; n++)
         {
             var d = await Engine.Get($"find?q={Uri.EscapeDataString(text)}&kind={kind}&wait={(n == 0 ? "0" : n == 1 ? "1" : "3")}", Wire.Default.SearchData);
@@ -299,8 +303,9 @@ public sealed partial class SearchView : UserControl, IScreen
             var stamp = string.Join('|', d.Rows.Select(r => r.Title + r.Tiles.Count));
             if (stamp != string.Join('|', got.Select(r => r.Title + r.Tiles.Count)) || n == 0) { foreach (var r in d.Rows) { r.Ready(); r.Shown = n > 0 && got.Any(g => g.Title == r.Title); foreach (var t in r.Tiles) t.Shown = r.Shown; } got = [.. d.Rows]; if (!asleep) rows.ItemsSource = got; }
             best.Show(d.Best); if (got.Count > 0 || !d.More) wait.Done(); else wait.Show();
+            if (!d.More && d.People && got.Count == 0) { message.Text = d.Problem != "" ? d.Problem : $"No profile found for \u201C{text}\u201D. " + Who; return; }
             if (!d.More) { message.Text = got.Count == 0 ? $"Nothing found for \u201C{text}\u201D. Check the spelling, or try fewer words." : d.Missing.Count > 0 ? "No answer this time for: " + string.Join(", ", d.Missing) + "." : ""; return; }
-            message.Text = "Still looking in the other catalogues";
+            message.Text = kind == "profile" ? "Looking for profiles" : "Still looking in the other catalogues";
         }
         message.Text = ""; wait.Done();
     }

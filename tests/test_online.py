@@ -15,9 +15,12 @@ import actions as D  # noqa: E402
 import cloud  # noqa: E402
 import core  # noqa: E402
 import feats  # noqa: E402
+import images  # noqa: E402
 import me  # noqa: E402
 import online as O  # noqa: E402
+import others as X  # noqa: E402
 import prefs  # noqa: E402
+import recent  # noqa: E402
 
 FACE = "face-1700000000001.jpg"
 TITLES = [{"medium": "movie", "title": "Loved One", "year": 2001, "status": "completed", "rating": 10, "notes": "MY SECRET NOTE", "genres": ["Drama"], "poster": "https://image.tmdb.org/t/p/w500/a.jpg", "url": "https://www.themoviedb.org/movie/1", "ids": {"tmdb": 1}, "dates": {"finished": "2026-12-01"}},
@@ -259,6 +262,89 @@ class Online(Clean):
             O.act({"op": "cancel"}, 8765)
             time.sleep(0.1)
             self.assertEqual((O.page()["busy"], O.page()["on"]), (False, False))
+
+    # -------------------------------------------------- profiles of other people, in the app
+
+    def seek(self, text, kind="profile"):
+        X.SOUGHT.clear()
+        for _ in range(40):
+            d = X.search({"q": text, "kind": kind, "wait": "2"}, lambda: [])
+            if not d["more"]:
+                return d
+        self.fail("it never ended")
+
+    def found(self, text):
+        return [t["title"] for r in self.seek(text)["rows"] for t in r["tiles"]]
+
+    def test_only_who_is_there_for_everybody_is_found(self):
+        self.signin()
+        self.show("findable-one", "all")
+        for text in ("Test", "tes", "findable", "@findable-one"):
+            self.assertIn("Åsa Test", self.found(text))
+        self.show("findable-one", "link")
+        self.assertEqual(self.found("findable-one"), [])
+        self.assertEqual(X.page({"key": "profile:findable-one"}, {"items": []}).get("name"), None)
+        link = O.page()["link"]
+        tile = self.seek(link)["rows"][0]["tiles"][0]                              # with the link in hand it opens
+        self.assertEqual((tile["title"], tile["kind"], tile["sub"]), ("Åsa Test", "profile", "@findable-one"))
+        self.assertEqual(X.page({"key": tile["key"]}, {"items": []})["link"], link)
+        self.assertEqual(self.found(link[:-3] + "xyz"), [])
+        self.show("findable-one", "off")
+        self.assertEqual(self.found(link), [])
+        self.assertIn("no profile here", X.page({"key": tile["key"]}, {"items": []})["error"])
+
+    def test_a_link_goes_to_nobody_else(self):
+        self.signin()
+        self.show("secret-link", "link")
+        link = O.page()["link"]
+        with mock.patch.object(X.pages, "search", side_effect=AssertionError("a catalogue was asked")):
+            for text in (link, link.split("//")[1], link[:-8], self.at + "/u/"):
+                for kind in ("", "movie", "profile"):
+                    self.seek(text, kind)
+        recent.act({"op": "clear"})
+        recent.act({"op": "keep", "value": link, "key": "profile:secret-link:x", "kind": "profile"})
+        self.assertEqual(recent.load(), {"words": [], "opened": []})
+
+    def test_the_page_of_somebody_in_the_app(self):
+        self.signin()
+        self.show("in-the-app", "all")
+        d = X.page({"key": "profile:in-the-app"}, core.load_json(core.LIBRARY))
+        self.assertEqual((d["name"], d["bio"], d["line"], d["own"]), ("Åsa Test", "A line about me", "@in-the-app", True))
+        rows = {r["title"]: r["tiles"] for r in d["rows"]}
+        self.assertEqual(list(rows), ["Game achievements", "Loved most", "Lately"])
+        self.assertEqual((rows["Game achievements"][0]["sub"], rows["Game achievements"][0]["progress"]), ("3 of 4", 0.75))
+        one = rows["Loved most"][0]
+        self.assertEqual((one["title"], one["sub"], one["key"], one["mine"]), ("Loved One", "Gave it 10", "tmdb-movie-1", True))
+        self.assertNotIn("id", X.page({"key": "profile:in-the-app"}, {"items": []})["rows"][1]["tiles"][0])
+        self.assertTrue(rows["Lately"][0]["sub"].startswith("Finished 1 December"))
+        self.assertTrue(images.allowed(d["pic"]))
+        self.assertTrue(images._download(d["pic"])[0].startswith(b"\xff\xd8"))
+        self.assertFalse(images.allowed(self.at + "/api/people/get?handle=in-the-app"))
+        with urllib.request.urlopen(d["report"]) as r:
+            self.assertIn("Report Åsa Test", r.read().decode())
+
+    def test_profiles_stand_beside_the_titles(self):
+        self.signin()
+        self.show("beside", "all")
+        titles = {"q": "", "rows": [{"title": n, "tiles": []} for n in ("In your library", "Movies", "TV")], "more": False, "missing": []}
+        with mock.patch.object(X.pages, "search", side_effect=lambda *a: {**titles, "rows": list(titles["rows"])}):
+            self.assertEqual([r["title"] for r in self.seek("beside", "")["rows"]], ["In your library", "Movies", "Profiles", "TV"])
+            self.assertEqual([r["title"] for r in self.seek("besi", "")["rows"]][-1], "Profiles")
+            self.assertNotIn("Profiles", [r["title"] for r in self.seek("beside", "movie")["rows"]])
+            with mock.patch.object(O, "_ask", side_effect=A.Away("cannot be reached")):        # the titles do not suffer for it
+                self.assertEqual(len(self.seek("beside", "")["rows"]), 3)
+                self.assertEqual(self.seek("beside")["problem"], "cannot be reached")
+
+    def test_what_a_stranger_wrote_does_no_harm(self):
+        odd = {"handle": "odd", "name": "", "numbers": None, "face": "https://evil.example/x.png", "lately": [{"title": "A", "kind": "movie", "key": "../../x", "day": "2026-13-45", "url": "https://www.imdb.com/title/tt1/"}, {"title": "B", "kind": ""}]}
+        with mock.patch.object(O, "_ask", return_value=odd):
+            d = X.page({"key": "profile:odd"}, {"items": []})
+        self.assertEqual((d["name"], d["pic"]), ("odd", ""))
+        a, b = d["rows"][0]["tiles"]
+        self.assertEqual((a.get("key"), a["link"], b.get("key"), b.get("link")), (None, "https://www.imdb.com/title/tt1/", None, None))
+        for key in ("", "profile:", "profile:a b", "profile:ok-name:short", "tmdb-movie-1"):
+            self.assertIn("error", X.page({"key": key}, {"items": []}))
+
 
 
 if __name__ == "__main__":
