@@ -1,7 +1,7 @@
 """Not a test but a look at real data: which titles, on which screens, have no name, picture or line under them, and what the library lacks.
 
     set EH_HOME to a COPY of a library first (never the real one), then:  python tests/holes.py
-Run it before every release. A hole that shows up for many titles has one cause; find that, not the single title.
+Run it before every release, at a time when nobody else needs the internet: it loads a thousand pictures and more. A hole that shows up for many titles has one cause; find that, not the single title.
 """
 import collections
 import os
@@ -57,7 +57,7 @@ def loads(url):
         return False
 
 
-with ThreadPoolExecutor(12) as pool:
+with ThreadPoolExecutor(4) as pool:
     bad = [u for u, ok in zip(pictures, pool.map(loads, pictures)) if not ok]
 print(f"{len(pictures)} different covers asked for, {len(bad)} do not load or are empty (the app draws one for these)")
 for u in bad:

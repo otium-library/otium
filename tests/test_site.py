@@ -1,6 +1,8 @@
 """The website of Otium: everything it shows is really there, and nothing on it comes from or tells somebody else."""
 import json
 import re
+import shutil
+import subprocess
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -22,7 +24,7 @@ class Page(HTMLParser):
 
 
 class Site(unittest.TestCase):
-    PAGES = ("index.html", "rules.html")
+    PAGES = ("index.html", "rules.html", "download.html")
 
     def test_what_a_page_loads_is_in_the_folder(self):
         for name in self.PAGES:
@@ -54,10 +56,12 @@ class Site(unittest.TestCase):
         self.assertGreater(sum(t == "button" for t, _ in p.tags), 100)
 
     def test_links_lead_somewhere(self):
+        ids = {"/": Page("index.html").ids, "/download": Page("download.html").ids}
         for name in self.PAGES:
             p = Page(name)
             for a in (a["href"] for t, a in p.tags if t == "a"):
-                self.assertTrue(a in ("/", "/rules") or a[0] == "#" and a[1:] in p.ids or a.startswith(("https://github.com/otium-library/otium", "https://apps.microsoft.com/detail/9P35J2MG8DQH", "https://www.tvmaze.com")), a)
+                page, _, part = a.partition("#")
+                self.assertTrue(a in ("/rules", "/get", "/get/beta") or page in ids and (not part or part in ids[page]) or a[0] == "#" and a[1:] in p.ids or a.startswith(("https://github.com/otium-library/otium", "https://apps.microsoft.com/detail/9P35J2MG8DQH", "https://www.tvmaze.com")), a)
 
     def test_everything_to_press_has_a_name(self):
         for name, words in re.findall(r"<button([^>]*)>(.*?)</button>", Page("index.html").text, re.S):
@@ -67,7 +71,40 @@ class Site(unittest.TestCase):
         d = json.loads(re.search(r'ld\+json">(.*?)</script>', Page("index.html").text, re.S)[1])
         self.assertEqual((d["name"], d["offers"]["price"]), ("Otium", "0"))
         rules = json.loads((AT / "vercel.json").read_text(encoding="utf-8"))
-        self.assertEqual({h["source"] for h in rules["headers"]}, {"/", "/rules", r"/look/(.*)\.(webp|jpg|svg|woff2|ttf)"})
+        self.assertEqual({h["source"] for h in rules["headers"]}, {"/", "/rules", "/download", r"/look/(.*)\.(webp|jpg|svg|woff2|ttf)"})
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class Newest(unittest.TestCase):
+    """/get and /get/beta: the buttons never have to be changed at a release."""
+
+    def ask(self, what, answer):
+        code = f"""globalThis.fetch = async (url) => {{ const f = {answer}; return f(String(url)); }};
+            const {{ get }} = await import({json.dumps((AT / "get.js").as_uri())});
+            const r = await get(new Request("http://x/api/get{what}")); console.log(r.status, r.headers.get("location"), r.headers.get("cache-control"));"""
+        r = subprocess.run([shutil.which("node"), "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip().split(" ", 2)
+
+    FEED = """(url) => { if (!url.endsWith("/releases.atom")) throw 1; return new Response(%s); }"""
+
+    def feed(self, *tags):
+        return self.FEED % json.dumps("".join(f'<link href="https://github.com/otium-library/otium/releases/tag/v{t}"/>' for t in tags))
+
+    def test_stable(self):
+        s, to, keep = self.ask("", """(url) => { if (!url.endsWith("/releases/latest")) throw 1; return new Response(null, { status: 302, headers: { Location: "https://github.com/otium-library/otium/releases/tag/v3.5.2" } }); }""")
+        self.assertEqual((s, to), ("302", "https://github.com/otium-library/otium/releases/download/v3.5.2/Otium-Setup-3.5.2.exe"))
+        self.assertIn("s-maxage", keep)
+
+    def test_beta_is_the_highest_not_the_last(self):
+        for tags, want in ((("3.5.3", "3.7.0-beta.9", "3.7.0-beta.10", "3.5.2"), "3.7.0-beta.10"), (("3.7.0-beta.3", "3.7.0", "3.6.9"), "3.7.0"), (("3.10.0-beta.1", "3.9.4"), "3.10.0-beta.1")):
+            self.assertTrue(self.ask("?what=beta", self.feed(*tags))[1].endswith(f"/v{want}/Otium-Setup-{want}.exe"), want)
+
+    def test_without_github_it_leads_to_the_list(self):
+        for what, end in (("", "/releases/latest"), ("?what=beta", "/releases")):
+            for answer in ("() => { throw new Error('away'); }", "() => new Response('busy', { status: 429 })"):
+                s, to, keep = self.ask(what, answer)
+                self.assertEqual((s, to, keep), ("302", "https://github.com/otium-library/otium" + end, "no-store"))
 
 
 if __name__ == "__main__":

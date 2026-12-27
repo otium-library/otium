@@ -6,6 +6,7 @@ The part of Otium that cannot live on somebody's PC. It runs at https://otium-li
 |---|---|
 | Profiles online: pages, sign-in, search, reports | `api/people.js`, `people.js`, `store.js`, `clean.js`, `page.js`, `look/`, `rules.html` |
 | The website: what Otium is and where to get it | `index.html`, `look/home.css`, `look/play.js`, `look/play.css`, `look/data.js`, `look/play/`, `look/card.jpg` (the picture of a shared link) |
+| The download page, and `/get` and `/get/beta`, which always lead to the newest installer | `download.html`, `look/get.css`, `api/get.js`, `get.js` |
 | Games out of IGDB | `api/games/`, `games.js` |
 | Signing in to MyAnimeList | `api/mal/`, `mal.js` |
 

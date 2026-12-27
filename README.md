@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://otium-library.vercel.app"><b>Website</b></a> ·
-  <a href="https://github.com/otium-library/otium/releases/latest"><b>Download for Windows</b></a> ·
+  <a href="https://otium-library.vercel.app/download"><b>Download for Windows</b></a> ·
   <a href="https://apps.microsoft.com/detail/9P35J2MG8DQH"><b>Microsoft Store</b></a> ·
   <a href="CHANGELOG.md">What is new</a> ·
   <a href="docs/PRIVACY.md">Privacy policy</a> ·
@@ -67,7 +67,7 @@ Both ways are free. Choose one of them: each keeps a library of its own.
 
 | | Microsoft Store | Installer |
 |---|---|---|
-| **Get it** | [Otium Library](https://apps.microsoft.com/detail/9P35J2MG8DQH) | `Otium-Setup-<version>.exe` from the [latest release](https://github.com/otium-library/otium/releases/latest) |
+| **Get it** | [Otium Library](https://apps.microsoft.com/detail/9P35J2MG8DQH) | [Download it](https://otium-library.vercel.app/get), or take `Otium-Setup-<version>.exe` from the [latest release](https://github.com/otium-library/otium/releases/latest) |
 | **Updates** | By the Store. New versions arrive there later | By Otium itself, put in when you close the app |
 | **Beta versions** | No | Yes, under **Settings**, **Updates** |
 | **Signed** | By Microsoft, so Windows asks nothing | Not yet: Windows may say it does not know the publisher. *More info*, then *Run anyway*, continues |

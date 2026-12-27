@@ -1,0 +1,17 @@
+/* The download page: one row for each kind of person, the first of them in the sun. */
+.pick{padding-top:clamp(40px,5vw,72px)}.pick .words{gap:20px}
+.who{margin-top:clamp(36px,4vw,56px)}
+.who li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr) 250px;gap:20px clamp(24px,4vw,64px);align-items:center;padding:34px clamp(20px,3vw,44px);border-bottom:1px solid var(--line);scroll-margin-top:96px}
+.who h2{font-size:clamp(32px,3.1vw,44px)}.who h3{font-size:18px}.who p{margin-top:4px;color:var(--soft);font-size:17px}.who .go{width:100%}.who a:not(.go){color:#f6f5f2}
+.who .best{background:var(--sun);color:var(--ink);border:0;border-radius:14px;padding-block:44px}.who .best p{color:inherit}.who .best .go{background:var(--ink);color:#fff}.who .best .go:hover{background:#35313f}
+.who li:target{background:var(--up)}
+#steps h2+p{margin-top:16px}
+.steps{counter-reset:s;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr) minmax(0,4fr);gap:clamp(32px,4.5vw,72px);margin-top:48px}
+.steps li{counter-increment:s;display:grid;gap:10px;align-content:start}.steps li::before{content:counter(s);font:600 64px/1 Poster,"Arial Narrow",sans-serif;color:var(--sun)}.steps p{color:#d8d5cf}.steps b{color:#fff}
+.steps figure{margin-top:14px}.ask-win{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ask-win>div{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-height:172px;padding:16px;background:#0b5fb0;color:#fff;font-size:13.5px;line-height:1.3}.ask-win b{font-weight:600;font-size:15px;margin-bottom:3px}
+.ask-win .line{width:100%;height:5px;border-radius:3px;background:#fff6}.ask-win .short{width:62%}.ask-win i{font-style:normal;border:1.5px solid #fff9;padding:4px 7px;white-space:nowrap}.ask-win>div>i,.ask-win .act{margin:auto 0 0 auto}.ask-win .act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:11px}
+.ask-win span.hit{text-decoration:underline;margin-top:2px}.ask-win .hit{outline:3px solid var(--sun);outline-offset:3px}
+#questions a{color:inherit}.tech{margin-top:64px}
+@media(max-width:1000px){.who li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.who .go{grid-column:2}.steps{grid-template-columns:minmax(0,1fr)}.steps li{max-width:640px}}
+@media(max-width:640px){.who li{grid-template-columns:minmax(0,1fr);padding:30px 0;gap:14px}.who .best{padding:30px 22px}.who .go{grid-column:auto;margin-top:6px}.ask-win{grid-template-columns:minmax(0,300px)}}
