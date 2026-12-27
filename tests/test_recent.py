@@ -54,6 +54,36 @@ class Recent(unittest.TestCase):
             self.assertEqual((got["rows"][0]["title"], [t["title"] for t in got["rows"][0]["tiles"]]), ("Lately opened from the search", ["Hades"]))
             self.assertFalse(any(r["title"].startswith("Lately") for r in pages.search({"q": "", "kind": "movie"})["rows"]))
 
+    def test_a_title_stands_there_once_before_and_after_it_was_added(self):
+        film = {"key": "tmdb-movie-7", "medium": "movie", "title": "Obsession", "year": 2026, "ids": {"tmdb": "7"}}
+        cards = {"steam-1": CARD, "tmdb-movie-7": film, "igdb-9": {**CARD, "key": "igdb-9", "ids": {"igdb": "9"}}, "igdb-8": {**CARD, "key": "igdb-8", "year": 2005, "ids": {"igdb": "8"}}}
+        lib = {"items": []}
+        with mock.patch.object(pages, "library", lambda: lib):
+            def keep(**k):
+                recent.act({"op": "keep", "value": "", **k}, cards.get, pages.opened)
+
+            def row(kind=""):
+                return next(([t.get("id") or t["key"] for t in r["tiles"]] for r in pages.search({"q": "", "kind": kind})["rows"] if r.get("wipe")), [])
+            keep(key="tmdb-movie-7", kind="movie")
+            lib["items"].append({"id": "tmdb-7", "medium": "movie", "title": "Obsession", "year": 2026, "ids": {"tmdb": "7"}, "status": "completed", "sources": [], "extra": {}})
+            keep(id="tmdb-7", kind="movie")
+            for k in ("steam-1", "igdb-9", "igdb-8"):                        # one game from two catalogues, and an older one of the same name
+                keep(key=k, kind="game")
+            self.assertEqual(len(recent.load()["opened"]), 5)
+            self.assertEqual(row(), ["igdb-8", "igdb-9", "tmdb-7"])
+            recent.act({"op": "drop", "id": "tmdb-7"}, cards.get, pages.opened)          # both entries of it, or it would come back
+            self.assertEqual(row(), ["igdb-8", "igdb-9"])
+            recent.act({"op": "drop", "key": "igdb-9"}, cards.get, pages.opened)
+            self.assertEqual(row(), ["igdb-8"])
+            keep(id="tmdb-7", kind="movie")
+            recent.act({"op": "keep", "value": "obsession"})
+            recent.act({"op": "clear", "value": "opened", "kind": "game"}, cards.get, pages.opened)
+            self.assertEqual((row(), recent.words()), (["tmdb-7"], ["obsession"]))
+            recent.act({"op": "clear", "value": "words"}, cards.get, pages.opened)
+            self.assertEqual((row(), recent.words()), (["tmdb-7"], []))
+            recent.act({"op": "clear", "value": "opened"}, cards.get, pages.opened)
+            self.assertEqual(row(), [])
+
     def test_a_damaged_file_is_no_reason_to_stop(self):
         core.save_json(recent.FILE, {"words": "?", "opened": None})
         self.assertEqual(recent.words(), [])

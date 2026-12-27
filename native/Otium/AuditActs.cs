@@ -76,6 +76,20 @@ public sealed partial class MainWindow
         async Task Do_(string name, Func<Task> go) { try { await go(); } catch (Exception e) { Note("broke", name, name + ": " + e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Otium."))?.Trim()); } }
 
         void Gone(Tile t, string what, string row = "") { foreach (var x in See().There.Where(x => x.EndsWith("/ " + t.Title) && x.StartsWith(row))) Note("still there", what, $"{what}: {x}"); }
+        // What was opened from the search lately: taken out with the X, from the menu and with Delete, and all at once.
+        if (On("recent")) await Do_("recent", async () =>
+        {
+            const string at = "opened lately"; void Must(bool yes, string what) { if (!yes) Note("broke", at + what, $"{at}: {what}"); }
+            await Clean(); var some = (await Engine.Get("list?kind=movie&src=mine", Wire.Default.ListData))?.Tiles.Take(5).ToList() ?? []; if (some.Count < 5) some.AddRange((await Engine.Get("list?kind=tv&src=mine", Wire.Default.ListData))?.Tiles.Take(5 - some.Count) ?? []);
+            await Engine.Post("recent", new Ask { Op = "clear" }); foreach (var t in some) await Engine.Post("recent", new Ask { Op = "keep", Value = "", Id = t.Id, Kind = t.Kind });
+            Push(() => new SearchView("")); var v = (SearchView)view!; List<Tile> Here() => [.. v.Peek.FirstOrDefault(r => r.Wipe)?.Live ?? []]; string At() => (FocusManager.GetFocusedElement(Root.XamlRoot) as FrameworkElement)?.DataContext is Tile t ? t.Title : "";
+            await Until(() => Here().Count == some.Count && Here()[^1].Holder is not null, 9000); await Task.Delay(900); var n = some.Count; Must(Here().Count == n, $"{Here().Count} of {n} are there"); if (n < 4) return;
+            async Task Less(string how, Tile t) { await Until(() => !Here().Contains(t), 3000); await Task.Delay(900); Must(Here().Count == --n && Here().All(x => x.Id != t.Id), how + " takes exactly one out"); Must((await Engine.Get("find?q=", Wire.Default.SearchData))?.Rows.FirstOrDefault(r => r.Wipe)?.Tiles.Count == n, how + ": it stays out"); }
+            if (Here()[0].Holder is UIElement first) { Look.Hands(first, Here()[0]); await Task.Delay(400); await Look_("opened lately, the mouse on a cover"); }
+            var a = Here()[1]; Must(Pick_(a, "Take it out of this row"), "the menu offers it"); await Less("the menu", a);
+            var b = Here()[1]; var next = Here()[2].Title; (b.Holder as Control)?.Focus(FocusState.Keyboard); await Task.Delay(300); Must(v.Key(Windows.System.VirtualKey.Delete), "Delete is taken"); await Less("Delete", b); Must(At() == next, $"the keyboard goes on to the next one, not \"{At()}\"");
+            var c = Here()[0]; c.Off?.Invoke(c); await Less("the X", c); Must(await Tap("Clear: Lately opened from the search", at), "there is a way to clear it"); await Until(() => Here().Count == 0, 3000); await Task.Delay(800); Must(Here().Count == 0 && !Says("Lately opened"), "Clear empties the row"); Back(); did.Add(at);
+        });
         // Tier lists: made, filled from the search, put in order by dragging and with the keys, placed from a title's page, renamed, deleted and brought back.
         if (On("tiers")) await Do_("tiers", async () =>
         {

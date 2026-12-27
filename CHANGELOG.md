@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.0-beta.7
+- Fixed: a title could stand twice under "Lately opened from the search", once from before you added it and once from after.
+- A title can be taken out of that row: with the X on its cover, from its menu, or with Delete. "Clear" empties the row.
+- "Tier lists" is in the menu under your picture, too.
+- The arrows of a row are only there when it goes on.
+
 ## 3.7.0-beta.6
 - Fixed: "GitHub could not be reached" under Updates although GitHub was fine. It answers only so many questions an hour from one internet address, and everybody in a university, office or mobile network shares one. Otium now finds new versions there too.
 

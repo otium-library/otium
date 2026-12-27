@@ -62,17 +62,27 @@ public sealed partial class Look : ResourceDictionary
     void OnTileEnter(object sender, PointerRoutedEventArgs e)
     {
         if (At(sender) is not { } t) return;
-        Otium.Motion.Spring((UIElement)sender, t.Shape is "thumb" ? 1.08f : 1.045f); near = t;
-        if (t.CanAdd && t.Shape is not ("thumb" or "round") && Cover((UIElement)sender) is { } cover && !cover.Children.OfType<Button>().Any())
+        Otium.Motion.Spring((UIElement)sender, t.Shape is "thumb" ? 1.08f : 1.045f); near = t; Hands((UIElement)sender, t);
+        // Someone who stays on a cover is about to open it: its page is fetched to disk meanwhile. AniList counts every question, so not from there.
+        if (t.IsTitle && t.Theirs is null && t.Key is { } k && !k.StartsWith("anilist")) { dwell ??= Dwell(); dwell.Stop(); dwell.Start(); }
+        static DispatcherTimer Dwell() { var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) }; d.Tick += async (_, _) => { d.Stop(); if (near is { Key: { } key }) await Engine.Get("page?full=1&key=" + Uri.EscapeDataString(key), Wire.Default.TitleData); }; return d; }
+    }
+    /// What the mouse can do on a cover without opening it.
+    internal static void Hands(UIElement tile, Tile t)
+    {
+        var cover = Cover(tile); if (cover is null || cover.Children.OfType<Button>().Any()) cover = null;
+        if (t.Off is { } off && cover is not null)
+        {
+            var x = new Button { Style = Of("Icon"), Width = 32, Height = 32, CornerRadius = new(16), Content = "\uE711", FontSize = 11, IsTabStop = false, Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 11, 11, 14)), Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(4) };
+            ToolTipService.SetToolTip(x, "Take it out of this row"); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(x, $"Take {t.Title} out of this row"); x.Click += (_, _) => off(t); cover.Children.Add(x); Otium.Motion.FadeIn(x, 160);
+        }
+        if (t.CanAdd && t.Shape is not ("thumb" or "round") && cover is not null)
         {
             var plus = new Button { Style = Of("Icon"), Width = 36, Height = 36, CornerRadius = new(18), Content = "\uE710", FontSize = 14, IsTabStop = false, Background = new SolidColorBrush(Microsoft.UI.Colors.White), Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 11, 11, 14)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(8) };
             var what = t.Kind == "music" ? "Save it" : t.Kind == "game" ? "Add to wishlist" : "Add to plan"; ToolTipService.SetToolTip(plus, what); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(plus, what);
             plus.Click += (_, _) => { cover.Children.Remove(plus); _ = Quick(t, new Ask { Op = "add" }); };
             cover.Children.Add(plus); Otium.Motion.FadeIn(plus, 160);
         }
-        // Someone who stays on a cover is about to open it: its page is fetched to disk meanwhile. AniList counts every question, so not from there.
-        if (t.IsTitle && t.Theirs is null && t.Key is { } k && !k.StartsWith("anilist")) { dwell ??= Dwell(); dwell.Stop(); dwell.Start(); }
-        static DispatcherTimer Dwell() { var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) }; d.Tick += async (_, _) => { d.Stop(); if (near is { Key: { } key }) await Engine.Get("page?full=1&key=" + Uri.EscapeDataString(key), Wire.Default.TitleData); }; return d; }
     }
     void OnTileLeave(object sender, PointerRoutedEventArgs e)
     {
@@ -121,6 +131,7 @@ public sealed partial class Look : ResourceDictionary
             var to = new MenuFlyoutSubItem { Text = "Move to tier" }; foreach (var (name, _) in Tiers.All.Append((Tiers.Loose, Tiers.Grey))) { var i = One(name == Tiers.Loose ? "Unranked" : name, () => place(name)); if (name == t.Tier) { i.Icon = new FontIcon { Glyph = "\uE73E" }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(i, i.Text + ", where it is now"); } to.Items.Add(i); }
             Item(to); Item(One("Take it out of this list", () => place("")));
         }
+        if (t.Off is { } off_) Item(One("Take it out of this row", () => off_(t)));
         Item(One("Add to tier list", () => Tiers.Choose(t.Holder as FrameworkElement ?? (FrameworkElement)MainWindow.Now.Content, t.Id, t.Key, t.Title, t.Kind)));
         Item(new MenuFlyoutSeparator()); Item(One("Choose a cover", () => MainWindow.Now.Wear(t)));
         if (t.Mine && t.Id is { } mine && Public.Shown && t.Kind is not "music") { var first = Public.IsFirst(mine); Item(One(first ? "Not first on my profile" : "Put first on my profile", () => _ = Public.First(mine, t.Title, !first))); }
@@ -172,6 +183,7 @@ public sealed partial class Look : ResourceDictionary
         if (((FrameworkElement)sender).Tag is not Row { Bell: true } r) return; r.Rung(); await Tell.Switch(true);
         MainWindow.Now.Say(Tell.Blocked ? "Notifications are on in Otium, but Windows keeps them back" : "Notifications are on", () => { MainWindow.Now.Settings("tell"); return Task.CompletedTask; }, "Choose");
     }
+    void OnWipe(object sender, RoutedEventArgs e) { if (((FrameworkElement)sender).Tag is Row r) r.Wiped?.Invoke(); }
     void OnMore(object sender, RoutedEventArgs e) { if (((FrameworkElement)sender).Tag is Row { More: { } q }) MainWindow.Now.List(q); }
     static ScrollViewer? Strip(DependencyObject button)
     {
@@ -185,7 +197,7 @@ public sealed partial class Look : ResourceDictionary
     }
     static void Arrows(ScrollViewer s)                  // an arrow that leads nowhere is not shown
     {
-        if (VisualTreeHelper.GetParent(s) is not StackPanel p || p.Children[0] is not Grid { Children: [.., StackPanel { Children: [_, Button left, Button right] }] }) return;
+        if (VisualTreeHelper.GetParent(s) is not StackPanel p || p.Children[0] is not Grid { Children: [.., StackPanel { Children: [.., Button left, Button right] }] }) return;
         var fits = s.ExtentWidth <= s.ViewportWidth + 1;
         left.Visibility = right.Visibility = fits ? Visibility.Collapsed : Visibility.Visible;
         left.IsEnabled = s.HorizontalOffset > 1; right.IsEnabled = s.HorizontalOffset < s.ScrollableWidth - 1;

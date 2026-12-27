@@ -246,7 +246,7 @@ public sealed partial class SearchView : UserControl, IScreen
     readonly ScrollViewer scroll = new() { HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false };
     readonly TextBox box = new() { Style = Look.Of("Field"), Height = 40, FontSize = 15.5, CornerRadius = new(20), Padding = new(44, 9, 12, 8), PlaceholderText = "Search films, series, anime, games, manga, books, music and people" };
     /// It stands in the bar of the window while this screen is in front.
-    public Grid Field { get; } = new(); public TextBox Box => box;
+    public Grid Field { get; } = new(); public TextBox Box => box; internal IEnumerable<Row> Peek => got;
     readonly StackPanel kinds = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new(56, 62, 56, 16) }, lately = new() { Spacing = 12, Margin = new(56, 8, 56, 30), Visibility = Visibility.Collapsed };
     readonly StackPanel all = new() { Padding = new(0, 8, 0, 0) };
     readonly ItemsRepeater rows = new() { ItemTemplate = Look.RowT, VerticalCacheLength = 0.5, Layout = new Shelving() };
@@ -292,7 +292,7 @@ public sealed partial class SearchView : UserControl, IScreen
         {
             wait.Done(); rows.Opacity = 1; message.Text = ""; best.Show(null); var none = await Engine.Get("find?q=&kind=" + kind, Wire.Default.SearchData);
             if (me != turn || none is null) return;
-            browsing = true; foreach (var r in none.Rows) r.Ready(); got = [.. none.Rows]; if (!asleep) rows.ItemsSource = got; Lately(none.Recent); if (kind == "profile") message.Text = Who; return;
+            browsing = true; Own(none.Rows); got = [.. none.Rows]; if (!asleep) rows.ItemsSource = got; Lately(none.Recent); if (kind == "profile") message.Text = Who; return;
         }
         Look.Show(lately, false); if (browsing) { browsing = false; got = []; rows.ItemsSource = null; }        // the genres are no answer: they make room at once
         message.Text = kind == "profile" ? "Looking for profiles" : "Looking everywhere"; if (got.Count == 0) wait.Show(); else _ = Pale(me);
@@ -319,7 +319,25 @@ public sealed partial class SearchView : UserControl, IScreen
     {
         var text = box.Text.Trim(); if (text.Length < 2) text = ""; var me = turn;
         if (await Engine.Get($"find?q={Uri.EscapeDataString(text)}&kind={kind}&wait=0", Wire.Default.SearchData) is not { Error: null } d || me != turn) return;
-        foreach (var r in d.Rows) r.Ready(); if (!d.More) Merge.Rows(got, d.Rows); if (text != "") best.Show(d.Best); else Lately(d.Recent);
+        Own(d.Rows); if (!d.More) Merge.Rows(got, d.Rows); if (text != "") best.Show(d.Best); else Lately(d.Recent);
+    }
+    void Own(List<Row> all) { foreach (var r in all) { r.Ready(); if (!r.Wipe) continue; r.Wiped = () => _ = Wipe(); foreach (var t in r.Tiles) t.Off = x => _ = Forget(x, false); } }
+    /// Takes one title out of what was opened lately. The keyboard goes on to the one beside it.
+    async Task Forget(Tile t, bool keys)
+    {
+        if (got.FirstOrDefault(r => r.Wipe) is not { } row || row.Live.IndexOf(t) is not (>= 0 and var i)) return;
+        var next = row.Live.Count > 1 ? row.Live[i + 1 < row.Live.Count ? i + 1 : i - 1] : null; var held = keys || (t.Holder as Control)?.FocusState is not (null or FocusState.Unfocused);
+        if (held) if (next?.Holder is Control c) c.Focus(keys ? FocusState.Keyboard : FocusState.Programmatic); else box.Focus(FocusState.Programmatic);
+        row.Live.Remove(t); row.Tiles.Remove(t); if (row.Live.Count == 0) got.Remove(row);
+        if (held && next is not null) { UpdateLayout(); (next.Holder as Control)?.Focus(keys ? FocusState.Keyboard : FocusState.Programmatic); }        // the row was laid out anew, and Windows put the keyboard somewhere else
+        if (await Engine.Post("recent", new Ask { Op = "drop", Id = t.Id, Key = t.Key }) is not { Ok: true }) MainWindow.Now.Say("That did not work. Try again.");
+        await Fresh();
+    }
+    async Task Wipe() { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "clear", Value = "opened", Kind = kind == "" ? null : kind }); if (got.FirstOrDefault(r => r.Wipe) is { } row) got.Remove(row); await Fresh(); }
+    public bool Key(Windows.System.VirtualKey k)
+    {
+        if (k != Windows.System.VirtualKey.Delete || Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not FrameworkElement { DataContext: Tile { Off: not null } t }) return false;
+        _ = Forget(t, true); return true;
     }
     /// A search that led somewhere is worth keeping: something was opened from it, or Enter was pressed. What was only typed on the way there is not.
     public async void Keep(Tile? t)
@@ -330,7 +348,7 @@ public sealed partial class SearchView : UserControl, IScreen
     void Lately(List<string> words)
     {
         lately.Children.Clear(); Look.Show(lately, words.Count > 0); if (words.Count == 0) return;
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = "Recent searches", Style = Look.Of("Head"), VerticalAlignment = VerticalAlignment.Center }, Look.Button("Clear", "Link", async () => { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "clear" }); await Fresh(); }) } };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = "Recent searches", Style = Look.Of("Head"), VerticalAlignment = VerticalAlignment.Center }, Look.Button("Clear", "Link", async () => { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "clear", Value = "words" }); await Fresh(); }) } };
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 }; foreach (var w in words) line.Children.Add(One(w)); lately.Children.Add(top); lately.Children.Add(Look.Across(line));
         FrameworkElement One(string w)
         {

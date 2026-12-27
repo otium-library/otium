@@ -296,6 +296,7 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Button Style="{StaticResource Link}" Content="Tell me about new ones" Tag="{x:Bind}" Click="OnBell" Visibility="{x:Bind BellShown, Mode=OneWay}"/>
           <Button Style="{StaticResource Link}" Content="See all" Tag="{x:Bind}" Click="OnMore" Visibility="{x:Bind MoreShown}"/>
+          <Button Style="{StaticResource Link}" Content="Clear" Tag="{x:Bind}" Click="OnWipe" Visibility="{x:Bind WipeShown}" AutomationProperties.Name="{x:Bind WipeName}"/>
           <Button Style="{StaticResource Icon}" Content="&#xE76B;" Tag="left" Click="OnMove" IsTabStop="False" AutomationProperties.Name="Back along the row"/>
           <Button Style="{StaticResource Icon}" Content="&#xE76C;" Tag="right" Click="OnMove" IsTabStop="False" AutomationProperties.Name="Further along the row"/>
         </StackPanel>

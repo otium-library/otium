@@ -199,15 +199,16 @@ def _face(c):
     return S._clean({"key": c["key"], "kind": c["medium"], "title": c["title"], "sub": c["sub"], "poster": S.images.small(c.get("poster"))})
 
 
+def opened(entries, lib=None):
+    lib = lib or library()
+    return recent.titles(entries, {i["id"]: i for i in lib["items"] if not i.get("hidden")}, W.Have(lib).find)
+
+
 def _opened(lib, kind):
     """What was opened from the search lately, as it is now: with your own rating once it is yours."""
-    by_id, have, tiles = {i["id"]: i for i in lib["items"] if not i.get("hidden")}, W.Have(lib), []
-    for o in recent.load()["opened"]:
-        c = o.get("card")
-        it = by_id.get(o.get("id") or (have.find(c) if c else None))
-        if (it or c) and kind in (None, (it or c)["medium"]):
-            tiles.append(S.from_item(it) if it else S.from_card(c))
-    return S.row("Lately opened from the search", "", "tall", tiles)
+    tiles = [S.from_item(g["it"]) if g["it"] else S.from_card(g["card"]) for g in opened(recent.load()["opened"], lib) if kind in (None, (g["it"] or g["card"])["medium"])]
+    row = S.row("Lately opened from the search", "", "tall", tiles)
+    return row and {**row, "wipe": True}
 
 
 def search(q, cards=lambda: []):

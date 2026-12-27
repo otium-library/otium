@@ -14,6 +14,10 @@ public sealed partial class Row : INotifyPropertyChanged
     public string Shape { get; set; } = "tall";
     public string? More { get; set; }
     public bool Bell { get; set; }                      // Otium could tell about these, and does not
+    public bool Wipe { get; set; }                      // what is in it can be taken out, one by one or all at once
+    [JsonIgnore] public Action? Wiped;
+    [JsonIgnore] public Visibility WipeShown => Wipe ? Visibility.Visible : Visibility.Collapsed;
+    [JsonIgnore] public string WipeName => "Clear: " + Title;
     public bool Near { get; set; }                      // the same story: its series, its add-ons
     public List<Tile> Tiles { get; set; } = [];
     ObservableCollection<Tile>? live;
@@ -67,6 +71,7 @@ public sealed partial class Tile : INotifyPropertyChanged
     public string? Saga { get; set; }                   // on the first evening: what all parts of one story share
 
     [JsonIgnore] public Action<string>? Seat;          // on a tier list: moves it to a row, or with "" out of the list
+    [JsonIgnore] public Action<Tile>? Off;             // takes it out of the row it stands in
     [JsonIgnore] public Action<Tile>? Do;               // what choosing it does, when that is not "open its page"
     [JsonIgnore] public bool Shown;                     // it has made its entrance
     [JsonIgnore] public string Shape = "tall";
