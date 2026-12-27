@@ -162,6 +162,8 @@ public sealed partial class ListView_ : UserControl, IScreen
     public Color Ground => Prefs.Room;
     public double Down => scroll.VerticalOffset;
     public event Action? Moved;
+    public bool Others => ask.GetValueOrDefault("src") == "person";        // a list of somebody else
+    static string Mark(Tile t) => t.Theirs ?? t.Id ?? t.Key ?? t.Title + t.Sub;
 
     public ListView_(string query)
     {
@@ -193,7 +195,7 @@ public sealed partial class ListView_ : UserControl, IScreen
         var got = await Engine.Get($"list?{Words}&page={page}", Wire.Default.ListData);
         if (me != turn) return;
         loading = false; wait.Done(); grid.Opacity = 1;
-        if (got is null || got.Error is not null) { more = false; message.Text = tiles.Count > 0 ? "The rest did not arrive. Scroll up and down to try again." : "This list could not be read just now. Check your connection and try again."; if (tiles.Count > 0) more = true; else hint.Text = ""; return; }
+        if (got is null || got.Error is not null) { more = false; message.Text = tiles.Count > 0 ? "The rest did not arrive. Scroll up and down to try again." : Others && got?.Error is { Length: > 0 } why ? why : "This list could not be read just now. Check your connection and try again."; if (tiles.Count > 0) more = true; else hint.Text = ""; return; }
         if (page == 1)
         {
             title.Text = got.Title; tiles.Clear();
@@ -201,10 +203,10 @@ public sealed partial class ListView_ : UserControl, IScreen
             shape = got.Shape; if (!built) { built = true; Filters(got); }
         }
         hint.Text = got.Hint;
-        var seen = tiles.Select(t => t.Id ?? t.Key).ToHashSet();
-        foreach (var t in got.Tiles) if (seen.Add(t.Id ?? t.Key)) { t.Shape = got.Shape; tiles.Add(t); }
+        var seen = tiles.Select(Mark).ToHashSet();
+        foreach (var t in got.Tiles) if (seen.Add(Mark(t))) { t.Shape = got.Shape; tiles.Add(t); }
         more = got.More; page++;
-        message.Text = tiles.Count > 0 ? "" : "Nothing here with these filters."; Look.Show(any, tiles.Count > 1);
+        message.Text = tiles.Count > 0 ? "" : "Nothing here with these filters."; Look.Show(any, tiles.Count > 1 && !Others);
         if (!landed) { landed = true; DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (!asleep && scroll.VerticalOffset < 1) Land(); }); }
         if (more && got.Tiles.Count < 30) await Next();
     }
@@ -215,7 +217,7 @@ public sealed partial class ListView_ : UserControl, IScreen
         if (page < 2) { await Again(); return; }
         var me = ++turn; var upto = page - 1; loading = true; var all = new List<Tile>(); ListData? got = null; var whole = ask.GetValueOrDefault("src") == "all";
         for (var n = 1; n <= (whole ? upto : 1); n++) { got = await Engine.Get($"list?{Words}&page={n}&pages={(whole ? 1 : upto)}", Wire.Default.ListData); if (me != turn) return; if (got is not { Error: null }) { loading = false; return; } all.AddRange(got.Tiles); }
-        foreach (var t in all) t.Shape = shape; Merge.Tiles(tiles, [.. all.DistinctBy(t => t.Id ?? t.Key)]); more = got!.More; loading = false; hint.Text = got.Hint; message.Text = tiles.Count > 0 ? "" : "Nothing here with these filters.";
+        foreach (var t in all) t.Shape = shape; Merge.Tiles(tiles, [.. all.DistinctBy(Mark)]); more = got!.More; loading = false; hint.Text = got.Hint; message.Text = tiles.Count > 0 ? "" : "Nothing here with these filters.";
         for (var i = 0; i < got.Groups.Count && i < boxes.Count; i++) foreach (var o in got.Groups[i].Options) if (boxes[i].Items.OfType<ComboBoxItem>().FirstOrDefault(x => x.Tag as string == o.Value) is { } line) line.Content = o.Label; else boxes[i].Items.Add(new ComboBoxItem { Content = o.Label, Tag = o.Value });
     }
     readonly List<ComboBox> boxes = [];

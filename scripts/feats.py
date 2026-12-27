@@ -36,12 +36,16 @@ def _kept(app, name, age, ask, quick):
     """What is on this PC while it is new enough, or when Steam does not answer. Returns the value and why Steam did not give a new one."""
     f = FOLDER / f"{app}.json"
     old = (load_side(f, {}) or {}).get(name) or {}
-    if quick or (old and time.time() - old["at"] < age) or ask is None:
-        return old.get("v"), ""
+    if quick or (old and time.time() - old["at"] < age) or not ask:
+        return old.get("v"), "private" if old.get("private") else ""
     try:
         v = ask()
     except (RuntimeError, ValueError, OSError) as e:
-        return old.get("v"), "private" if "HTTP 403" in str(e) else "away"
+        if "HTTP 403" not in str(e):
+            return old.get("v"), "away"
+        with LOCK:                                         # kept, so that it is still known the next time nobody asks
+            save_json(f, {**(load_side(f, {}) or {}), name: {"at": time.time(), "v": old.get("v"), "private": True}})
+        return old.get("v"), "private"
     with LOCK:
         save_json(f, {**(load_side(f, {}) or {}), name: {"at": time.time(), "v": v}})
     return v, ""
@@ -74,6 +78,34 @@ def _shares(app):
 def _mine(key, sid, app):
     got = (_ask("ISteamUserStats/GetPlayerAchievements/v1", key=key, steamid=sid, appid=app).get("playerstats") or {}).get("achievements") or []
     return {a["apiname"]: a.get("unlocktime") or 0 for a in got if a.get("achieved")}
+
+
+def private(items):
+    """By the id of each game: whether you keep it to yourself on Steam, or None when Steam has not been asked yet. Without a key Steam says nothing about it."""
+    key, sid, _ = _who(load_config())
+
+    def one(it):
+        app = app_of(it)
+        if not app or not key or not sid:
+            return False
+        seen = (load_side(FOLDER / f"{app}.json", {}) or {}).get(f"mine {sid}")
+        return bool(seen.get("private")) if seen else None
+    return {i["id"]: one(i) for i in items}
+
+
+def ask_private(items, most=600):
+    """Asks Steam about the games it has not been asked about. False: it did not answer, or there are more."""
+    key, sid, _ = _who(load_config())
+    seen = private(items)
+    apps = [app_of(i) for i in items if seen[i["id"]] is None]
+
+    def one(app):
+        return _kept(app, f"mine {sid}", MINE, lambda: _mine(key, sid, app), False)[1] != "away"
+    for n in range(0, min(len(apps), most), 24):
+        with ThreadPoolExecutor(6) as ex:
+            if not all(ex.map(one, apps[n:n + 24])):
+                return False
+    return len(apps) <= most
 
 
 def _counts(key, sid, app):
@@ -176,7 +208,7 @@ def page(q, lib):
 
     def put(f):
         now, most = f.get("now") or 0, f.get("max") or 0
-        return {"title": (f.get("title") or f["k"]).strip(), "text": (f.get("text") or "").strip(), "icon": icon(f.get("icon") if f["done"] else f.get("grey") or f.get("icon")), "done": f["done"], "when": when(f["at"]) if f["done"] else "",
+        return {"title": (f.get("title") or f["k"]).strip(), "text": (f.get("text") or "").strip(), "icon": icon(f.get("icon") if f["done"] else f.get("grey") or f.get("icon")), "done": f["done"], "when": when(f["at"]) if f["done"] else "", "day": f"{datetime.fromtimestamp(f['at']):%Y-%m-%d}" if f["done"] and f["at"] else "",
                 "share": f["share"], "part": now / most if not f["done"] and most > 1 and 0 < now <= most else 0, "steps": f"{number(now)} of {number(most)}" if not f["done"] and most > 1 and 0 < now <= most else ""}
     facts = _time(it)
     rare = min((f for f in done if f["share"] > 0), key=lambda f: f["share"], default=None)

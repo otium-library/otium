@@ -1,6 +1,14 @@
 # Changelog
 
-## Next
+## 3.7.0-beta.5
+- A profile can show everything: a shelf for films, series, anime, games, books, manga and songs, and "See all" opens the whole list, with a search, a sort and filters. In the browser and in the app.
+- A click on a film, a game or anything else on a profile opens that person's version of it: their rating, whether and when they finished it, their hours and episodes, and every achievement they unlocked, with the day. Your own page of it is one button away.
+- "See all" also on favourites, achievements by game, what was finished lately and what is planned.
+- Your own profile page in Otium has the same shelves.
+- In Settings, "Your profile online": "Show everything" switches all parts on at once, and "Which lists" leaves out a kind you would rather keep to yourself. If you already have a profile, the new lists are off until you switch them on.
+- Fixed: a game you marked as private on Steam could stand under "Most played" on your profile. With a Steam key, Otium now asks Steam first and leaves such games out everywhere.
+- The shuffle no longer tells the result before it stops. When only a few titles are in the draw, all of them take turns on the reel, the winner too.
+- With one title there is nothing to draw, so the Lounge shows it once and says that it is the only one. The button beside it leads on: to "Something new", or back to all genres and moods.
 - Tier lists of your own: as many as you like, each with your own name, for example "Christopher Nolan movies". "Tier lists" on your profile opens them all, and that is where you create one.
 - Fill a list from one page: search everything or only your library, narrow it down, and press S, A, B, C, D or F on a card. Typing somebody's name brings their films. A list can mix films, games, books and everything else.
 - Drag a cover to another row or to another place in its row, or to the bottom to take it out. Without a mouse: its letter moves it to that row, Shift and an arrow move it by one, Delete takes it out, and X on a controller opens the same choices.
@@ -10,10 +18,6 @@
 - "Add to tier list" on the page of a title, and in the menu of a cover, shows all your lists with S to F for each.
 - A title in a tier list does not have to be in your library, and placing it changes neither your library nor a rating. Lists are not sent to any site, but they are backed up and go along with online sync.
 - Pages, covers and facts from Wikipedia are back on PCs where Windows still keeps an old certificate that has run out.
-
-## 3.7.0-beta.5
-- The shuffle no longer tells the result before it stops. When only a few titles are in the draw, all of them take turns on the reel, the winner too.
-- With one title there is nothing to draw, so the Lounge shows it once and says that it is the only one. The button beside it leads on: to "Something new", or back to all genres and moods.
 
 ## 3.7.0-beta.4
 - Fixed: Otium closed when you opened Settings, Appearance a second time. If something in the window goes wrong now, Otium says so and stays open.

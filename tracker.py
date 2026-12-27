@@ -175,6 +175,8 @@ def app_state(q=None):
 
 def list_page(q):
     lib = library()
+    if q.get("src") == "person":
+        return others.listing(q, lib)
     return pages.listing(q, world.read(lib, me.load()) if q.get("src") in ("find", "all") else [])
 
 
@@ -262,7 +264,7 @@ def set_look(b):
     return {"ok": True}
 
 
-READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: others.search(q, lambda: world.read(library(), me.load())), "/api/person": lambda q: others.page(q, library()), "/api/profile": lambda q: pages.profile(accounts.overview()),
+READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: others.search(q, lambda: world.read(library(), me.load())), "/api/person": lambda q: others.page(q, library()), "/api/theirs": lambda q: others.theirs(q, library()), "/api/profile": lambda q: pages.profile(accounts.overview()),
         "/api/accounts": lambda q: {"accounts": accounts.overview()}, "/api/preview": lambda q: {"url": lookup.preview(q["id"])}, "/api/episodes": lambda q: episodes.page(q, pages.tmdb_key()), "/api/feats": lambda q: feats.page(q, library()), "/api/known": pages.known, "/api/covers": pages.cover_page, "/api/also": pages.also, "/api/fun": lambda q: fun.front(library(), prefs.kinds()), "/api/spin": fun_spin, "/api/duel": lambda q: fun.duel(q, library(), prefs.kinds()),
         "/api/quiz": lambda q: fun.quiz(q, library(), prefs.kinds(), pages.tmdb_key()), "/api/songs": lambda q: fun.songs(q, library()), "/api/update": updates.page, "/api/pulse": lambda q: {"gifts": stirred()}, "/api/news": game_news, "/api/outbox": outbox.page, "/api/tiers": lambda q: tiers.overview(q, library()), "/api/tier": lambda q: tiers.page(q, library()), "/api/tierwho": lambda q: {"people": sift.people(q.get("q"), q.get("kind"), q.get("role"), pages.tmdb_key())}, "/api/tieradd": lambda q: tiers.add_page(q, library(), pages.tmdb_key(), prefs.kinds()), "/api/notices": notices.page, "/api/cloud": cloud.page, "/api/online": online.page,
         "/api/logo": lambda q: {"url": shelves.logo(q["key"], (load_config().get("tmdb") or {}).get("api_key"))}}

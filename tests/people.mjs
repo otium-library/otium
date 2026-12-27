@@ -47,7 +47,7 @@ const { people } = await import(pathToFileURL(join(folder, "people.js")));
 const TYPES = { ".css": "text/css", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".html": "text/html; charset=utf-8" };
 const at = await serve(async (r) => {
   const path = new URL(r.url).pathname;
-  if (path === "/dump") return Response.json(Object.fromEntries(["people", "doors", "reports", "banners"].map((t) => [t, db.prepare(`select * from ${t}`).all()])));       // only here: what is really in the database
+  if (path === "/dump") return Response.json(Object.fromEntries(["people", "doors", "reports", "banners", "lists"].map((t) => [t, db.prepare(`select * from ${t}`).all()])));       // only here: what is really in the database
   const file = path === "/rules" ? "/rules.html" : /^\/look\/[\w-]+\.\w+$/.test(path) ? path : null;
   return file ? new Response(await readFile(join(folder, file)), { headers: { "Content-Type": TYPES[extname(file)] } }) : people(r);
 });

@@ -179,6 +179,8 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 
 **A profile to show, if you want one**
 - A page of your own with your favourites, ratings, playtime, achievements and what you finished lately. It opens in any browser
+- Everything you have, if you like: a shelf of films, series, anime, games, books, manga and songs, each with "See all", a search and a sort
+- A click on a title shows what that person did with it: their rating, when they finished it, their hours, and each achievement they unlocked
 - You choose every part of it, their order, the banner and what stands first, and whether everybody can open it or only people with your link. Off until you switch it on, and deleted with one button
 
 **Part of Windows**

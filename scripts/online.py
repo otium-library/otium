@@ -28,17 +28,19 @@ from core import DATA, LIBRARY, load_config, load_json, load_side, save_json
 
 TOKEN = C.SECRETS / "people-token.json"
 FILE = DATA / "online.json"             # what the service said last, and a mark of what it was sent. Nothing is lost with it.
-PLACES = [("numbers", "The numbers", "Films, series, episodes, hours in games, achievements"), ("loved", "Favourites", "What you put first, rated 9.5 or higher, or marked as a favourite, with your rating"), ("played", "Most played games", "With your hours"),
+KINDS = [("movie", "Films"), ("tv", "Series"), ("anime", "Anime"), ("game", "Games"), ("book", "Books"), ("manga", "Manga"), ("music", "Songs")]
+PLACES = [("numbers", "The numbers", "Films, series, episodes, hours in games, achievements"), ("loved", "Favourites", "What you put first, rated 9.5 or higher, or marked as a favourite, with your rating"), ("lists", "Everything you have", "A shelf for each kind, and all of it behind \u201cSee all\u201d"), ("played", "Most played games", "With your hours"),
           ("rarest", "Rarest achievements", "And how few players have them"), ("feats", "Achievements by game", "How far you are in each, from Steam"), ("rates", "How you rate", "Your average, and how often you give each number"),
           ("genres", "What you watch most", "The genres of what you finished"), ("rated", "Your ratings", "What you gave, on every cover, and your best rated of each kind"), ("lately", "What you finished lately", "With the day"),
           ("plan", "Your plan", "What you want to get to"), ("langs", "Languages", "From Duolingo")]
 TOP = [("banner", "Banner", "The wide picture of your profile here"), ("face", "Your picture", "The one of your profile here. Without it: the first letter of your name")]
 PARTS = PLACES + TOP
 USUAL = {**{k: k != "plan" for k, *_ in PLACES}, "banner": True, "face": True}
+MOST, PARCEL = 3000, 900_000            # titles in a whole list, and letters sent at once
 MODES = ("off", "link", "all")
 NOT_SHOWN = {"hentai", "erotica", "erotic", "adult", "nsfw", "sexual content", "softcore"}       # neither on a public page nor anywhere else we send
 LOCK = threading.RLock()
-NOW = {"mark": None, "trying": None, "busy": False, "problem": "", "again": False, "later": 0}
+NOW = {"mark": None, "trying": None, "busy": False, "problem": "", "again": False, "later": 0, "check": False, "wait": 0}
 PAUSE, PATIENCE = 15, 540          # seconds. The service takes a note from Google for ten minutes
 
 
@@ -177,9 +179,14 @@ def _fit(it):
     return not it.get("hidden") and it["medium"] != "learning" and not NOT_SHOWN & {str(g).lower() for g in (it.get("genres") or []) + ((it.get("extra") or {}).get("labels") or [])}
 
 
+def ref(it):
+    """What a title is called on the page, so that what is known of it can be opened. It says the kind and nothing else."""
+    return f"{it['medium']}-{_code(it['id'])[:10]}" if it["medium"] in RATED else ""
+
+
 def _tile(it, sub="", day="", score=False):
     t = S.from_item(it)
-    return {k: v for k, v in {"score": it.get("rating") if score else None, "title": it["title"], "sub": sub, "kind": it["medium"], "key": lookup.key_for(it) or "", "year": it.get("year"), "poster": t.get("poster"), "back": t.get("back"), "url": it.get("url"), "day": day}.items() if v}
+    return {k: v for k, v in {"ref": ref(it), "score": it.get("rating") if score else None, "title": it["title"], "sub": sub, "kind": it["medium"], "key": lookup.key_for(it) or "", "year": it.get("year"), "poster": t.get("poster"), "back": t.get("back"), "url": it.get("url"), "day": day}.items() if v}
 
 
 def _trophies(items, ask):
@@ -191,7 +198,8 @@ def _trophies(items, ask):
             continue
         rare = sorted((f for f in d["feats"] if f["done"] and 0 < f["share"] < 50), key=lambda f: f["share"])[:12]
         best = [{"title": f["title"], "share": f["share"], **({"icon": f["icon"]} if (f.get("icon") or "").startswith("https:") else {})} for f in rare]
-        out.append({**_tile(it), "done": d["done"], "total": d["total"], "hours": round(S._hours(it), 1), "best": best, **({"rare": rare[0]["title"], "share": rare[0]["share"]} if rare else {})})
+        every = [{k: v for k, v in {"title": f["title"], "text": f.get("text"), "icon": f.get("icon"), "share": f["share"], "day": f.get("day")}.items() if v} for f in d["feats"] if f["done"]]
+        out.append({**_tile(it), "done": d["done"], "total": d["total"], "hours": round(S._hours(it), 1), "all": every[:150 if sum(len(t["all"]) for t in out) < 5000 else 20], "best": best, **({"rare": rare[0]["title"], "share": rare[0]["share"]} if rare else {})})
     return sorted(out, key=lambda t: (-(t["done"] == t["total"] >= 5), -t["done"]))
 
 
@@ -203,15 +211,43 @@ def _on(shown, k):
     return bool(shown[k]) if k in shown else k == "banner" and prefs.who()["banner"] == "auto"
 
 
+def _finished(it):
+    day = ((it.get("dates") or {}).get("finished") or "")[:10]
+    return day if it["status"] == "completed" and re.fullmatch(r"\d{4}-\d\d-\d\d", day) else ""
+
+
+def _entry(it, shown):
+    """A title in a whole list. Its rating, hours and day are only in it when the part they belong to is on the page."""
+    p, t = it.get("progress") or {}, _tile(it, day=_finished(it) if shown.get("lately") else "", score=bool(shown.get("rated")))
+    if it["medium"] == "music":
+        t.pop("back", None)
+    return {**t, **{k: v for k, v in {"state": it["status"] if it["status"] not in ("unknown", "saved") else "", "hours": round(S._hours(it), 1) if shown.get("played") and it["medium"] == "game" else 0, "by": it.get("creator") if it["medium"] in ("music", "book", "manga") else "",
+                                      "genres": W.canon(it.get("genres"))[:4], "seen": p.get("done") if p.get("unit") in ("episodes", "chapters") else 0, "of": p.get("total") if p.get("unit") in ("episodes", "chapters") else 0}.items() if v}}
+
+
+def _order(shown):
+    """The parts in the order of the person. One that is newer than their choice stands where it usually does, after the part before it."""
+    usual = [p[0] for p in PLACES]
+    own = [k for k in shown.get("order") or [] if k in usual]
+    for n, k in enumerate(usual):
+        if k not in own:
+            own.insert(next((own.index(b) + 1 for b in reversed(usual[:n]) if b in own), 0), k)
+    return own
+
+
 def gather(shown, ask=False):
     lib, mine_ = load_json(LIBRARY, {}) or {"items": []}, me.load()
     off = apart(mine_)
     items = [i for i in lib["items"] if i["id"] not in off and _fit(i)]
+    known = feats.private([i for i in items if i["medium"] == "game"])
+    NOW["check"] = None in known.values()                                                   # a game Steam has not been asked about waits for the answer
+    items = [i for i in items if known.get(i["id"], False) is False]
     by, done = {i["id"]: i for i in items}, [i for i in items if i["status"] == "completed"]
     loved = sorted((i for i in items if i["medium"] != "music" and (i.get("favorite") or (i.get("rating") or 0) >= 9.5)), key=lambda i: (i.get("rating") or 0, S.last(i)), reverse=True)
     first = [by[k] for k in apart(mine_, "front") if k in by and by[k]["medium"] != "music"]
     loved = first + [i for i in loved if i not in first]
     out = {"accent": prefs.look().get("accent"), "back": S.scene(loved or sorted(done, key=S.last, reverse=True)) if _on(shown, "banner") and prefs.who()["banner"] == "auto" else ""}
+    whole = {}
     trophies = _trophies(items, ask) if any(shown.get(k) for k in ("feats", "numbers", "rarest")) else []
     scored, given = bool(shown.get("rated")), [i for i in items if i.get("rating") and i["medium"] in RATED]
     if shown.get("numbers"):
@@ -219,11 +255,11 @@ def gather(shown, ask=False):
         out["numbers"] = [{"label": a, "n": b} for a, b in (("Films watched", n("movie")), ("Series and anime finished", n("tv", "anime")), ("Episodes seen", sum((i.get("progress") or {}).get("done") or 0 for i in items if i["medium"] in ("tv", "anime") and (i.get("progress") or {}).get("unit") == "episodes")), ("Hours in games", round(sum(S._hours(i) for i in items if i["medium"] == "game"))),
                                                           ("Achievements", sum(t["done"] for t in trophies)), ("Books and manga read", n("book", "manga"))) if b]
     if shown.get("feats"):
-        out["feats"] = [{**t, "best": t["best"][:5]} for t in trophies[:24]]
+        out["feats"] = [{k: v for k, v in {**t, "best": t["best"][:5]}.items() if k != "all" and (k != "hours" or shown.get("played"))} for t in trophies[:24]]
     if shown.get("rarest"):
-        out["rarest"] = sorted(({**f, "game": t["title"]} for t in trophies for f in t["best"]), key=lambda f: f["share"])[:12]
+        out["rarest"] = sorted(({**f, "game": t["title"], "ref": t["ref"]} for t in trophies for f in t["best"]), key=lambda f: f["share"])[:12]
     if shown.get("played"):
-        out["played"] = [{**_tile(i, score=scored), "hours": round(S._hours(i), 1)} for i in sorted((i for i in items if i["medium"] == "game" and S._hours(i) >= 1), key=lambda i: -S._hours(i))[:24]]
+        whole["played"] = [{**_tile(i, score=scored), "hours": round(S._hours(i), 1)} for i in sorted((i for i in items if i["medium"] == "game" and S._hours(i) >= 1), key=lambda i: -S._hours(i))]
     if shown.get("rates") and given:
         hist = [0] * 10
         for i in given:
@@ -242,7 +278,7 @@ def gather(shown, ask=False):
     if shown.get("langs"):
         out["langs"] = [{"label": i["title"], "n": n} for i in sorted((i for i in lib["items"] if not i.get("hidden") and i["id"] not in off and i["medium"] == "learning" and i["ids"].get("duolingo")), key=lambda i: -((i.get("progress") or {}).get("done") or 0))[:8] if (n := (i.get("progress") or {}).get("done") or 0)]
     if shown.get("loved"):
-        out["loved"] = [_tile(i, score=True) for i in loved[:24]]
+        whole["loved"] = [_tile(i, score=True) for i in loved]
     if shown.get("lately"):
         seen, late = set(), []
         for e in mine_["diary"]:                                       # only what is still in the library: what was removed or hidden is not told
@@ -250,10 +286,20 @@ def gather(shown, ask=False):
                 late.append((e["date"][:10], by[e["ref"]]))
                 seen.add(e["ref"])
         late += [(((i.get("dates") or {}).get("finished") or "")[:10], i) for i in done if i["id"] not in seen and i["medium"] != "music" and re.match(r"\d{4}-\d\d-\d\d", (i.get("dates") or {}).get("finished") or "")]
-        out["lately"] = [_tile(i, "Finished", day, scored) for day, i in sorted(late, key=lambda x: x[0], reverse=True)[:24]]
+        whole["lately"] = [_tile(i, "Finished", day, scored) for day, i in sorted(late, key=lambda x: x[0], reverse=True)]
     if shown.get("plan"):
-        out["plan"] = [_tile(i) for i in sorted((i for i in items if i["status"] == "planned" and i["medium"] != "music"), key=lambda i: (i.get("dates") or {}).get("added") or S.last(i), reverse=True)[:24]]
-    return out
+        whole["plan"] = [_tile(i) for i in sorted((i for i in items if i["status"] == "planned" and i["medium"] != "music"), key=lambda i: (i.get("dates") or {}).get("added") or S.last(i), reverse=True)]
+    for k, some in whole.items():
+        out[k] = some[:24]
+    whole = {k: some for k, some in whole.items() if len(some) > 24}                         # otherwise all of it is on the page
+    if shown.get("feats"):
+        whole["feats"] = [{k: v for k, v in t.items() if k != "best" and (k != "hours" or shown.get("played"))} for t in trophies]
+    if shown.get("lists"):
+        for k, _ in KINDS:
+            if shown.get(k, True):
+                some = [_entry(i, shown) for i in sorted((i for i in items if i["medium"] == k and (i["status"] != "planned" or shown.get("plan"))), key=S.last, reverse=True)]
+                whole[k] = list({(t["title"].lower(), t.get("by", "").lower()): t for t in reversed(some)}.values())[::-1] if k == "music" else some      # one song is often kept in several versions
+    return {**out, "lists": {k: some[:MOST] for k, some in whole.items() if some}}
 
 
 def bare(data):
@@ -300,7 +346,9 @@ def send(change=None, ask=False):
         body = dict(change)
         if mode != "off":
             own = prefs.who()
-            page = {"name": own["name"], "about": own["bio"], "data": gather(shown, ask), "face": _face() if shown.get("face") else ""}
+            data = gather(shown, ask)
+            lists = data.pop("lists")
+            page = {"name": own["name"], "about": own["bio"], "data": data, "face": _face() if shown.get("face") else ""}
             wide = _face("banner", 1_250_000) if shown.get("banner") else ""
             hung = base64.urlsafe_b64encode(hashlib.sha256(wide.encode()).digest()).decode()[:12] if wide else ""
             mark = hashlib.sha256(json.dumps([page, hung], sort_keys=True).encode()).hexdigest()
@@ -308,12 +356,31 @@ def send(change=None, ask=False):
                 body.update(page, parts=shown)
                 if hung != now.get("wide", ""):                     # it is large, so it only goes when it is another one
                     body["wide"] = wide
+            if not body and marks_same(lists, now):
+                return now
         elif not body:
             return now
-        if not body:
-            return now
-        got = _ask("POST", "me", body, token)
+        got = _ask("POST", "me", body, token) if body else now
+        if mode != "off":
+            got = _send_lists(lists, got, token)
         return _keep(got, sent=mark if mode != "off" else "", when=time.time())
+
+
+def marks_same(lists, now):
+    return (now.get("lists") or {}) == {k: _code(json.dumps(some, sort_keys=True))[:12] for k, some in lists.items()}
+
+
+def _send_lists(lists, got, token):
+    """The whole lists, only the ones that are different there, and several in one go as long as they are small."""
+    marks = {k: _code(json.dumps(some, sort_keys=True))[:12] for k, some in lists.items()}
+    there, parcel, size = got.get("lists") or {}, {}, 0
+    for k in [k for k in lists if marks[k] != there.get(k)] + [k for k in there if k not in lists]:
+        some = lists.get(k) or []
+        n = len(json.dumps(some))
+        if parcel and size + n > PARCEL:
+            got, parcel, size = _ask("POST", "me", {"lists": parcel}, token), {}, 0
+        parcel[k], size = {"stamp": marks.get(k, ""), "tiles": some}, size + n
+    return _ask("POST", "me", {"lists": parcel}, token) if parcel else got
 
 
 def _quietly(**k):
@@ -346,6 +413,9 @@ def keep_up(leaving):
         big = time.time() - full > 6 * 3600
         if (now := _top()) != top:
             top, NOW["again"] = now, True
+        if NOW["check"] and time.time() > NOW["wait"]:
+            fine = feats.ask_private([i for i in (load_json(LIBRARY, {}) or {"items": []})["items"] if i["medium"] == "game" and _fit(i)])
+            NOW.update(again=True, check=False, wait=0 if fine else time.time() + 900)
         if NOW["again"] or 0 < NOW["later"] < time.time() or big or (marks != seen and all(time.time() - m > 90 for m in marks)):
             NOW["again"], seen = False, marks
             if big:
@@ -361,9 +431,12 @@ def suggest(name):
     return s if len(s) >= 3 else ""
 
 
-def _place(shown, k):
-    usual, own = [p[0] for p in PLACES], shown.get("order") or []
-    return own.index(k) if k in own else len(own) + usual.index(k)
+def _kinds(shown):
+    count = {}
+    for i in (load_json(LIBRARY, {}) or {"items": []})["items"]:
+        if _fit(i):
+            count[i["medium"]] = count.get(i["medium"], 0) + 1
+    return [{"key": k, "label": a, "n": count.get(k, 0), "on": bool(shown.get(k, True))} for k, a in KINDS]
 
 
 def page(q=None):
@@ -374,7 +447,7 @@ def page(q=None):
     own = own if on else {}
     shown = own.get("parts") or USUAL
     return {"offered": offered(), "on": on, "waiting": NOW["mark"]["url"] if NOW["mark"] else "", "busy": NOW["busy"] or bool(NOW["trying"]), "problem": "Google said yes. Otium's service cannot be reached just now, so Otium keeps trying for a few minutes." if NOW["trying"] else NOW["problem"], "handle": own.get("handle") or "", "suggest": suggest(prefs.who()["name"]), "mode": own.get("mode") or "off",
-            "link": own.get("link") or "", "down": bool(own.get("down")), "site": re.sub(r"^https?://", "", accounts.DOOR) + "/u/", "apart": [{"key": k, "label": t} for k, t in sorted(apart().items(), key=lambda x: x[1].lower())], "front": [{"key": k, "label": t} for k, t in apart(what="front").items()], "parts": [{"key": k, "label": a, "text": b, "on": _on(shown, k)} for k, a, b in sorted(PLACES, key=lambda p: _place(shown, p[0])) + TOP],
+            "link": own.get("link") or "", "down": bool(own.get("down")), "site": re.sub(r"^https?://", "", accounts.DOOR) + "/u/", "apart": [{"key": k, "label": t} for k, t in sorted(apart().items(), key=lambda x: x[1].lower())], "front": [{"key": k, "label": t} for k, t in apart(what="front").items()], "parts": [{"key": k, "label": a, "text": b, "on": _on(shown, k)} for k, a, b in sorted(PLACES, key=lambda p: _order(shown).index(p[0])) + TOP], "kinds": _kinds(shown) if on else [],
             "when": accounts._ago(time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(st["when"]))) if on and st.get("when") else ""}
 
 
@@ -409,7 +482,7 @@ def act(b, port):
             if b.get("value") in MODES:
                 change["mode"] = b["value"]
             if b.get("kinds") is not None:
-                change["parts"] = {k: k in b["kinds"] for k, *_ in PARTS}
+                change["parts"] = {k: k in b["kinds"] for k, *_ in PARTS + KINDS}
                 order = b.get("rows") or ((load_side(FILE, {}) or {}).get("me") or {}).get("parts", {}).get("order")
                 if order:
                     change["parts"]["order"] = [k for k in order if any(k == p[0] for p in PLACES)]

@@ -10,7 +10,7 @@ namespace Otium;
 /// What is on the screen takes over what changed. Whatever stays is not made anew, so nothing blinks, jumps or loses its place.
 public static class Merge
 {
-    public static bool Same(Tile a, Tile b) => a.Id is not null && a.Id == b.Id || a.Key is not null && a.Key == b.Key || (a.Id ?? a.Key ?? b.Id ?? b.Key) is null && a.Title == b.Title && a.Cover == b.Cover;
+    public static bool Same(Tile a, Tile b) => a.Theirs is not null || b.Theirs is not null ? a.Theirs == b.Theirs : a.Id is not null && a.Id == b.Id || a.Key is not null && a.Key == b.Key || (a.Id ?? a.Key ?? b.Id ?? b.Key) is null && a.Title == b.Title && a.Cover == b.Cover;
     static int Find(IList<Tile> all, Tile t) { for (var i = 0; i < all.Count; i++) if (Same(all[i], t)) return i; return -1; }
 
     /// Covers keep their order, so none runs away from under the mouse. One you have just added here stays as well, with its tick, although it is no longer a suggestion.

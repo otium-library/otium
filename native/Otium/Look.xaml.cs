@@ -71,7 +71,7 @@ public sealed partial class Look : ResourceDictionary
             cover.Children.Add(plus); Otium.Motion.FadeIn(plus, 160);
         }
         // Someone who stays on a cover is about to open it: its page is fetched to disk meanwhile. AniList counts every question, so not from there.
-        if (t.IsTitle && t.Key is { } k && !k.StartsWith("anilist")) { dwell ??= Dwell(); dwell.Stop(); dwell.Start(); }
+        if (t.IsTitle && t.Theirs is null && t.Key is { } k && !k.StartsWith("anilist")) { dwell ??= Dwell(); dwell.Stop(); dwell.Start(); }
         static DispatcherTimer Dwell() { var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) }; d.Tick += async (_, _) => { d.Stop(); if (near is { Key: { } key }) await Engine.Get("page?full=1&key=" + Uri.EscapeDataString(key), Wire.Default.TitleData); }; return d; }
     }
     void OnTileLeave(object sender, PointerRoutedEventArgs e)
@@ -107,7 +107,7 @@ public sealed partial class Look : ResourceDictionary
     {
         var m = new MenuFlyout(); void Item(MenuFlyoutItemBase i) => m.Items.Add(i);
         MenuFlyoutItem One(string text, Action go) { var i = new MenuFlyoutItem { Text = text }; i.Click += (_, _) => go(); return i; }
-        Item(One("Open", () => MainWindow.Now.Page(t)));
+        Item(One("Open", () => MainWindow.Now.Page(t))); if (t.Theirs is not null && (t.Id ?? t.Key) is not null) Item(One(t.Mine ? "Open mine" : "Open its page", () => MainWindow.Now.Page(new Tile { Id = t.Id, Key = t.Key, Kind = t.Kind, Title = t.Title, Poster = t.Poster, Back = t.Back, Mine = t.Mine })));
         var game = t.Kind == "game"; var read = t.Kind is "book" or "manga";
         if (!t.Mine) { Item(new MenuFlyoutSeparator()); Item(One(t.Kind == "music" ? "Save it" : game ? "Add to wishlist" : "Add to plan", () => _ = Quick(t, new Ask { Op = "add" }))); }
         if (t.Kind != "music")

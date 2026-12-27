@@ -68,7 +68,8 @@ public sealed partial class OthersView : UserControl, IScreen
             var frame = new Border { Width = 52, Height = 52, CornerRadius = new(6), Background = Look.Ink(0x14), VerticalAlignment = VerticalAlignment.Center }; _ = Sign(frame, t.Poster);
             var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = t.Title, FontSize = 14.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = t.Sub ?? "", Style = Look.Of("Soft"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap } } };
             var share = new TextBlock { Text = t.Meta ?? "", FontFamily = Look.Poster, FontSize = 25, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(words, 1); Grid.SetColumn(share, 2);
-            line.Children.Add(frame); line.Children.Add(words); line.Children.Add(share); ToolTipService.SetToolTip(line, $"{t.Title}: {t.Meta} of players have it"); grid.Children.Add(line);
+            line.Children.Add(frame); line.Children.Add(words); line.Children.Add(share); ToolTipService.SetToolTip(line, $"{t.Title}: {t.Meta} of players have it"); if (t.Theirs is null) { grid.Children.Add(line); continue; }
+            line.Margin = new(0); t.Shape = "badge"; var way = new Button { Style = Look.Of("Act"), Background = Look.Ink(0), Height = 68, CornerRadius = new(10), Content = line, Padding = new(8, 6, 12, 6), Margin = new(-8, 0, 20, 0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(way, $"{t.Title}, {t.Sub}, {t.Meta} of players have it"); way.Click += (_, _) => MainWindow.Now.Page(t); grid.Children.Add(way);
         }
         all.Children.Add(grid); return all;
     }

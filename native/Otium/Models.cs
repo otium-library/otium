@@ -54,6 +54,7 @@ public sealed partial class Tile : INotifyPropertyChanged
     public double Given { get; set; }                   // what its owner rated it, on a profile
     [JsonIgnore] public string GivenText => Given.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     [JsonIgnore] public Visibility GivenShown => Given > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public string? Theirs { get; set; }                 // on a profile: what to ask for to see it as its owner has it
     public bool Mine { get; set; }
     public double Progress { get; set; }
     public int Next { get; set; }
@@ -141,7 +142,7 @@ public sealed partial class Tile : INotifyPropertyChanged
         if (Shape is "tall" or "rank" or "tier") pic.ImageOpened += Opened;
         Picture = pic; Loosen(false); Plain();
     }
-    [JsonIgnore] public bool IsTitle => Do is null && More is null && Link is null && (Key ?? Id) is not null && Kind is ("movie" or "tv" or "anime" or "game" or "manga" or "book" or "music");
+    [JsonIgnore] public bool IsTitle => Do is null && More is null && (Link is null || Theirs is not null) && (Key ?? Id) is not null && Kind is ("movie" or "tv" or "anime" or "game" or "manga" or "book" or "music");
     [JsonIgnore] public bool CanAdd => Key is not null && !Mine && !loved && IsTitle;
     bool loved;
     [JsonIgnore] public bool Loved { get => loved; set { loved = value; Changed(nameof(Owned)); } }
@@ -151,7 +152,7 @@ public sealed partial class Tile : INotifyPropertyChanged
     public void Take(Tile t)
     {
         if (ReferenceEquals(t, this)) return;
-        (Id, Key, Mine, Sub, Progress, Next) = (t.Id, t.Key ?? Key, t.Mine, t.Sub, t.Progress, t.Next); (Eyebrow, Meta, Why, Act, Tier) = (t.Eyebrow, t.Meta, t.Why, t.Act, t.Tier); if (!Mine) AddedUid = null;
+        (Id, Key, Mine, Sub, Progress, Next) = (t.Id, t.Key ?? Key, t.Mine, t.Sub, t.Progress, t.Next); (Eyebrow, Meta, Why, Act, Tier, Theirs) = (t.Eyebrow, t.Meta, t.Why, t.Act, t.Tier, t.Theirs); if (!Mine) AddedUid = null;
         foreach (var n in (string[])[nameof(Owned), nameof(Line2), nameof(BarWidth), nameof(BarShown)]) Changed(n);
         var was = Cover; (Poster, Wide, Back) = (t.Poster, t.Wide, t.Back); if (Holder is not null && !Art.Same(was, Cover)) Look.Swap(this);
     }
@@ -293,7 +294,7 @@ public sealed class CloudData
 public sealed class PublicData
 {
     public bool Offered { get; set; } public bool On { get; set; } public string Waiting { get; set; } = ""; public bool Busy { get; set; } public string Problem { get; set; } = ""; public string Handle { get; set; } = ""; public string Suggest { get; set; } = "";
-    public string Mode { get; set; } = "off"; public string Link { get; set; } = ""; public bool Down { get; set; } public string Site { get; set; } = ""; public string When { get; set; } = ""; public List<PublicPart> Parts { get; set; } = []; public List<PublicPart> Apart { get; set; } = []; public List<PublicPart> Front { get; set; } = []; public string? Error { get; set; }
+    public string Mode { get; set; } = "off"; public string Link { get; set; } = ""; public bool Down { get; set; } public string Site { get; set; } = ""; public string When { get; set; } = ""; public List<PublicPart> Parts { get; set; } = []; public List<PublicPart> Kinds { get; set; } = []; public List<PublicPart> Apart { get; set; } = []; public List<PublicPart> Front { get; set; } = []; public string? Error { get; set; }
 }
 /// Somebody else's profile.
 public sealed class OtherData
@@ -307,7 +308,13 @@ public sealed class OtherPart
     public string Kind { get; set; } = ""; public string Title { get; set; } = ""; public Row? Row { get; set; } public List<Tile> Tiles { get; set; } = []; public List<Figure> Figures { get; set; } = [];
     public List<int> Hist { get; set; } = []; public double Average { get; set; } public int Count { get; set; }
 }
-public sealed class PublicPart { public string Key { get; set; } = ""; public string Label { get; set; } = ""; public string Text { get; set; } = ""; public bool On { get; set; } }
+public sealed class PublicPart { public string Key { get; set; } = ""; public string Label { get; set; } = ""; public string Text { get; set; } = ""; public bool On { get; set; } public int N { get; set; } }
+/// One title as somebody else has it.
+public sealed class TheirsData
+{
+    public string Name { get; set; } = ""; public string Title { get; set; } = ""; public string Kind { get; set; } = ""; public string? Meta { get; set; } public string? Poster { get; set; } public string? Back { get; set; } public string? You { get; set; } public string? Site { get; set; } public string? Link { get; set; }
+    public List<Choice> Facts { get; set; } = []; public double Part { get; set; } public int Done { get; set; } public List<Feat> Feats { get; set; } = []; public Tile? Own { get; set; } public string? Error { get; set; }
+}
 public sealed class AccountsData { public List<Account> Accounts { get; set; } = []; public string? Error { get; set; } }
 /// The Lounge ("fun" in the settings): what can be played with, and what came of it so far.
 public sealed class FunData
@@ -353,5 +360,5 @@ public sealed class Ask
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)),
- JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(TierLists)), JsonSerializable(typeof(TierPage)), JsonSerializable(typeof(TierFill)), JsonSerializable(typeof(TierWho)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
+ JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(TheirsData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(TierLists)), JsonSerializable(typeof(TierPage)), JsonSerializable(typeof(TierFill)), JsonSerializable(typeof(TierWho)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
 public sealed partial class Wire : JsonSerializerContext { }

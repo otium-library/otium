@@ -1,4 +1,4 @@
-// Where the profiles are kept: three small tables in a Postgres database (Neon). Everything that is asked of it stands in this file.
+// Where the profiles are kept: a few small tables in a Postgres database (Neon). Everything that is asked of it stands in this file.
 //
 // The statements use only what every SQL database knows, so the tests run the very same ones on this PC, without internet (tests/people.mjs).
 // `who` is not a name or an address: it is a code made from the number of a Google account and a secret, and cannot be turned back.
@@ -8,6 +8,7 @@ const TABLES = [
   "create table if not exists doors (hash text primary key, who text not null, at bigint not null)",
   "create table if not exists reports (id text primary key, who text not null, reason text not null, words text not null, at bigint not null)",
   "create table if not exists banners (who text primary key, stamp text not null, picture text not null)",
+  "create table if not exists lists (who text not null, what text not null, stamp text not null, n integer not null, first text not null, data text not null, primary key (who, what))",
   "create index if not exists doors_who on doors (who)",
   "create index if not exists reports_who on reports (who)",
 ];
@@ -41,6 +42,12 @@ export async function hang(who, picture, stamp) {
   if (!picture) await sql("delete from banners where who = $1", [who]);
   else await sql("insert into banners (who, stamp, picture) values ($1, $2, $3) on conflict (who) do update set stamp = excluded.stamp, picture = excluded.picture", [who, stamp, picture]);
 }
+/// The whole lists behind "See all", one for each kind and for each long part. `first` is what the page itself shows of it.
+export const lists = (who) => sql("select what, stamp, n, first from lists where who = $1", [who]);
+export const list = async (who, what) => JSON.parse((await one("select data from lists where who = $1 and what = $2", [who, what]))?.data || "[]");
+export const drop = (who, what) => sql("delete from lists where who = $1 and what = $2", [who, what]);
+export const keep = (who, what, stamp, all, first) => sql("insert into lists (who, what, stamp, n, first, data) values ($1, $2, $3, $4, $5, $6) on conflict (who, what) do update set stamp = excluded.stamp, n = excluded.n, first = excluded.first, data = excluded.data",
+  [who, what, stamp, all.length, JSON.stringify(first), JSON.stringify(all)]);
 export const join = (who, code, now) => sql(`insert into people (${COLUMNS.join(", ")}) values (${COLUMNS.map((_, i) => `$${i + 1}`).join(", ")}) on conflict (who) do nothing`,
   COLUMNS.map((c) => ({ ...NEW, who, code, made: now, at: now })[c]));
 
@@ -61,6 +68,7 @@ export async function forget(who, down) {
   await sql("delete from doors where who = $1", [who]);
   await sql("delete from reports where who = $1", [who]);
   await sql("delete from banners where who = $1", [who]);
+  await sql("delete from lists where who = $1", [who]);
   if (down) await change(who, { ...NEW, down: 1 });
   else await sql("delete from people where who = $1", [who]);
 }

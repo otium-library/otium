@@ -576,9 +576,11 @@ def profile(accounts):
         line.append(f"{played[0]['title']} has had most of your time")
     if who:
         line.append(f"{max(who, key=who.get)} is the artist you keep most")
+    from_new = lambda k: sorted(of[k], key=S.last, reverse=True)
     rows = [S.row("Your favourites", "", "tall", [S.from_item(i, sub=f"You gave it {i['rating']:g}" if i.get("rating") else S.ONE[i["medium"]]) for i in fav if i["medium"] != "music"], n=30),
             {"title": "Lately", "shape": "tall", "tiles": [S._clean(x) for x in lately]} if lately else None,
-            S.row("Most of your hours", "", "tall", [S.from_item(i) for i in played], n=20)]
+            S.row("Most of your hours", "", "tall", [S.from_item(i) for i in played], n=20, more=S.ask(kind="game", src="mine", sort="time") if len(played) > 6 else None),
+            *(S.row(S.MANY[k].capitalize(), f"{len(of[k]):,}", "square" if k == "music" else "tall", [S.from_item(i) for i in from_new(k)[:24]], more=S.ask(kind=k, src="mine")) for k in ("movie", "tv", "anime", "game", "book", "manga", "music"))]
     own = prefs.who()
     return {**own, "art": S.scene(fav or sorted(done, key=S.last, reverse=True)) if own["banner"] == "auto" else "", "line": ". ".join(line) + "." if line else "", "stats": [{"label": a, "n": b} for a, b in stats if b],
             "genres": [{"label": g, "n": share[g], "share": round(share[g] / max(share.values()), 3), "note": f"{t['avg'][g][0]:.1f}" if g in t["avg"] and t["avg"][g][1] >= 5 else ""} for g in top],

@@ -19,6 +19,7 @@ sys.path[:0] = [str(HERE.parent / "scripts")]
 NODE = shutil.which("node")
 NEW = bool(NODE) and subprocess.run([NODE, "--no-warnings", "-e", "require('node:sqlite')"], capture_output=True).returncode == 0
 NONCE = "n" * 40
+EVIL = "<img src=x onerror=alert(1)>\"'"
 JPG = base64.b64encode(b"\xff\xd8\xff" + b"\x01" * 500).decode()
 FILM = {"title": "Pulp Fiction", "sub": "You gave it 9.5", "kind": "movie", "key": "movie-pulp-fiction-1994", "year": 1994, "poster": "https://image.tmdb.org/t/p/w342/a.jpg", "url": "https://www.themoviedb.org/movie/680"}
 DATA = {"accent": "#7FC8F8", "back": "https://image.tmdb.org/t/p/w1280/b.jpg", "numbers": [{"label": "Films watched", "n": 412}], "loved": [FILM], "lately": [{**FILM, "title": "Loki", "day": "2026-12-20"}],
@@ -146,7 +147,7 @@ class People(unittest.TestCase):
         self.ask("POST", "/report", form={"handle": "deleted", "why": "other"})
         before = {k: len(v) for k, v in self.dump().items()}
         self.assertEqual(self.ask("DELETE", "/api/people/me", token=token)[0], 200)
-        self.assertEqual({k: before[k] - len(v) for k, v in self.dump().items()}, {"people": 1, "doors": 1, "reports": 1, "banners": 0})
+        self.assertEqual({k: before[k] - len(v) for k, v in self.dump().items()}, {"people": 1, "doors": 1, "reports": 1, "banners": 0, "lists": 0})
         self.assertEqual(self.ask("GET", "/api/people/me", token=token)[0], 401)
 
     def test_an_address_belongs_to_one_person(self):
@@ -222,7 +223,7 @@ class People(unittest.TestCase):
         some = {"numbers": True, "loved": True, "played": True, "rarest": True, "rates": True, "genres": True, "rated": True, "langs": True, "feats": True}
         data = {**DATA, "loved": [{**FILM, "score": 9.54}], "played": [{"title": "Hades", "kind": "game", "hours": 210.44}], "rarest": [{"title": "One in a hundred", "game": "Hades", "share": 1.04}, {"title": "No number", "game": "Hades"}],
                 "rates": {"hist": [0, 0, 0, 0, 0, 0, 1, 2, 3, 4], "average": 9.02}, "genres": [{"label": "Drama", "n": 9}], "rated": {"movie": [{**FILM, "score": 10}], "evil": [FILM]}, "langs": [{"label": "Spanish", "n": 12345}]}
-        token, _, _ = self.someone("order", "all", data=data, parts={**some, "order": ["langs", "rates", "evil", "rates", "banner", "loved"]})
+        token, _, _ = self.someone("order", "all", data=data, parts={**some, "order": ["langs", "rates", "evil", "rates", "banner", "loved", "played", "rarest", "feats", "genres", "rated", "lately", "plan", "numbers"]})
         page = self.ask("GET", "/u/order")[1]
         for text in ("9.5<", "210 hours", "1% ", "out of 10 ratings", "12,345", "All 57 achievements"):
             self.assertIn(text.strip(), page)
@@ -236,9 +237,73 @@ class People(unittest.TestCase):
         _, me, _ = self.someone("older", "link")
         self.assertEqual(set(me["parts"]), set(ALL))
 
+    def lists(self, token, what, tiles, stamp="s" * 12):
+        return self.ask("POST", "/api/people/me", {"lists": {what: {"stamp": stamp, "tiles": tiles}}}, token)[1]
+
+    def test_whole_lists_and_one_title_as_they_have_it(self):
+        some = {"loved": True, "lists": True, "rated": True, "played": True, "lately": True, "plan": True, "feats": True}
+        token, me, _ = self.someone("lister", "link", parts=some)
+        films = [{**FILM, "title": f"Film {n:03}", "ref": f"movie-{n:010}", "score": n % 10 + 1, "state": "planned" if n % 5 == 0 else "completed", "day": "2026-12-20", "year": 1900 + n, "genres": ["Drama", EVIL]} for n in range(130)]
+        self.assertEqual(self.lists(token, "movie", films)["lists"], {"movie": "s" * 12})
+        self.lists(token, "game", [{"title": "Hades", "kind": "game", "ref": "game-0123456789", "hours": 210.4, "state": "in_progress"}, {**FILM, "title": "Not a game"}])
+        self.lists(token, "feats", [{"title": "Hades", "kind": "game", "ref": "game-0123456789", "done": 2, "total": 4, "all": [{"title": "Escaped " + EVIL, "text": "Got out", "share": 12.3, "day": "2026-12-19", "icon": "https://evil.example/x.png"}, {"title": "Second", "share": 50}]}])
+        key = me["link"].rsplit("/", 1)[1]
+        at, ask = f"/u/lister/{key}", f"handle=lister&key={key}"
+        got = self.ask("GET", f"/api/people/get?{ask}")[1]
+        self.assertEqual((got["lists"], len(got["shelves"]["movie"]), [t["title"] for t in got["shelves"]["game"]]), ({"movie": 130, "game": 1, "feats": 1}, 24, ["Hades"]))
+        page = self.ask("GET", at)[1]
+        self.assertIn(f'{at}?of=movie">See all 130', page)
+        self.assertIn(f'{at}?title=movie-0000000001"', page)
+        first, second = self.ask("GET", f"{at}?of=movie")[1], self.ask("GET", f"{at}?of=movie&page=2")[1]
+        self.assertEqual((first.count('class="tile"'), second.count('class="tile"')), (120, 10))
+        self.assertIn("Watched <span>104", first)
+        self.assertEqual(self.ask("GET", f"{at}?of=movie&show=planned")[1].count('class="tile"'), 26)
+        self.assertEqual(self.ask("GET", f"{at}?of=movie&q=film+01")[1].count('class="tile"'), 10)
+        sorted_ = self.ask("GET", f"{at}?of=movie&sort=title&show=completed")[1]
+        self.assertLess(sorted_.index("Film 001"), sorted_.index("Film 002"))
+        self.assertIn("Nothing here with that", self.ask("GET", f"{at}?of=movie&q=" + urllib.parse.quote(EVIL))[1])
+        game = self.ask("GET", f"{at}?title=game-0123456789")[1]
+        for text in ("210 hours", "Playing", "2<small>of 4", "Got out", "12.3%", "19 December"):
+            self.assertIn(text, game)
+        film = self.ask("GET", f"{at}?title=movie-0000000007")[1]
+        for text in ("8<small>of 10", "Watched", "20 December", "See it on TMDB"):
+            self.assertIn(text, film)
+        for p in (first, second, sorted_, game, film, self.ask("GET", f"{at}?of=movie&sort={urllib.parse.quote(EVIL)}&show={urllib.parse.quote(EVIL)}&q={urllib.parse.quote(EVIL)}")[1]):
+            self.assertNotIn(EVIL, p)
+            self.assertNotIn("evil.example", p)
+        self.assertEqual(self.ask("GET", f"/api/people/title?{ask}&title=game-0123456789")[1]["title"]["done"], 2)
+        self.assertEqual(len(self.ask("GET", f"/api/people/list?{ask}&of=movie")[1]["tiles"]), 130)
+        for way in ("/u/lister?of=movie", "/u/lister?title=movie-0000000007", "/api/people/list?handle=lister&of=movie", "/api/people/title?handle=lister&title=movie-0000000007", f"{at}?of=evil", f"{at}?title=evil", f"{at}?title=movie-9999999999", f"/api/people/list?{ask}&of=evil"):
+            self.assertEqual(self.ask("GET", way)[0], 404, way)                     # not without the link, and nothing that is not there
+
+    def test_what_is_switched_off_leaves_the_whole_lists_too(self):
+        some = {"loved": True, "lists": True, "rated": True, "played": True, "lately": True, "plan": True, "feats": True}
+        token, _, _ = self.someone("less", "all", parts=some)
+        film, game = {**FILM, "ref": "movie-0123456789", "score": 9, "state": "completed", "day": "2026-12-20"}, {"title": "Hades", "kind": "game", "ref": "game-0123456789", "hours": 21, "state": "completed"}
+        send = lambda: [self.lists(token, "movie", [film, {**film, "title": "A plan", "ref": "movie-aaaaaaaaaa", "state": "planned"}]), self.lists(token, "game", [game])]
+        self.assertIn('"score":9', send() and self.dump()["lists"][0]["data"])
+        for off, gone in (("rated", "score"), ("played", "hours"), ("lately", "2026-12-20"), ("plan", "A plan")):
+            self.ask("POST", "/api/people/me", {"parts": {**some, off: False}}, token)
+            self.assertEqual(self.dump()["lists"], [], off)                          # at once, whatever the app does next
+            send()
+            self.assertNotIn(gone, json.dumps(self.dump()["lists"]), off)            # and an app that sends too much is not believed
+            self.ask("POST", "/api/people/me", {"parts": some}, token)
+            send()
+            self.assertIn(gone, json.dumps(self.dump()["lists"]), off)
+        self.ask("POST", "/api/people/me", {"parts": {**some, "game": False}}, token)
+        self.assertEqual([l["what"] for l in self.dump()["lists"]], ["movie"])
+        self.assertEqual(self.lists(token, "game", [game])["lists"].keys(), {"movie"})
+        self.assertEqual(self.ask("GET", "/u/less?title=game-0123456789")[0], 404)
+        for end in (lambda: self.ask("POST", "/api/people/me", {"parts": {**some, "lists": False}}, token), lambda: self.ask("POST", "/api/people/me", {"mode": "off"}, token), lambda: self.ask("DELETE", "/api/people/me", token=token)):
+            self.ask("POST", "/api/people/me", {"mode": "all", "parts": some}, token)
+            send()
+            self.assertTrue(self.dump()["lists"])
+            end()
+            self.assertEqual(self.dump()["lists"], [])
+
     def test_too_much_is_turned_away(self):
         token, _, _ = self.someone("much")
-        self.assertEqual(self.ask("POST", "/api/people/me", {"name": "x" * 3_000_000}, token)[0], 413)
+        self.assertEqual(self.ask("POST", "/api/people/me", {"name": "x" * 4_100_000}, token)[0], 413)
 
     def test_reports_and_the_desk(self):
         token, _, sub = self.someone("reported", "all")

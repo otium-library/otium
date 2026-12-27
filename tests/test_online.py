@@ -96,7 +96,7 @@ class Online(Clean):
             return None
 
     def show(self, handle, mode="link", kinds=("numbers", "feats", "loved", "lately", "face")):
-        O.act({"op": "set", "name": handle, "value": mode, "kinds": list(kinds)}, 1)
+        O.act({"op": "set", "name": handle, "value": mode, "kinds": [*kinds, *(k for k, *_ in O.KINDS)]}, 1)
 
     def test_the_way_from_nothing_to_a_page(self):
         p = O.page()
@@ -154,16 +154,16 @@ class Online(Clean):
 
     def test_everything_on_it_in_your_order(self):
         self.signin()
-        order = ["lately", "rates", "played"]
-        O.act({"op": "set", "name": "all-of-it", "value": "all", "kinds": [k for k, *_ in O.PARTS], "rows": order}, 1)
-        self.assertEqual([p["key"] for p in O.page()["parts"]], order + [k for k, *_ in O.PLACES if k not in order] + ["banner", "face"])
+        order = ["lately", "rates", "played", "numbers", "loved", "rarest", "feats", "genres", "rated", "plan", "langs"]
+        O.act({"op": "set", "name": "all-of-it", "value": "all", "kinds": [k for k, *_ in (*O.PARTS, *O.KINDS)], "rows": order}, 1)
+        self.assertEqual([p["key"] for p in O.page()["parts"]], order[:5] + ["lists"] + order[5:] + ["banner", "face"])       # a part that is new stands after its usual neighbour
         d = X.page({"key": "profile:all-of-it"}, core.load_json(core.LIBRARY))
-        self.assertEqual([p.get("title") or (p.get("row") or {}).get("title") for p in d["parts"]], ["Lately", "How Åsa Test rates", "Most played", None, "Loved most", "Rarest achievements", "Achievements by game", "Watches most", "Best rated films", "Wants to get to"])
+        self.assertEqual([p.get("title") or (p.get("row") or {}).get("title") for p in d["parts"]], ["Lately", "How Åsa Test rates", "Most played", None, "Loved most", "Films", "Series", "Games", "Rarest achievements", "Achievements by game", "Watches most", "Best rated films", "Wants to get to"])
         by = {p.get("title") or (p.get("row") or {}).get("title"): p for p in d["parts"]}
         self.assertEqual((by["How Åsa Test rates"]["hist"][9], by["How Åsa Test rates"]["count"], by["Most played"]["row"]["tiles"][0]["sub"], by["Lately"]["row"]["tiles"][0]["given"]), (1, 1, "1,000 hours", 10))
         self.assertEqual([(t["title"], t["sub"], t["meta"]) for t in by["Rarest achievements"]["tiles"]], [("Rare Thing", "Played One", "1.5%")])
         O.act({"op": "set", "kinds": ["lately", "loved"]}, 1)                            # the order stays, and nothing of the ratings map is left
-        self.assertEqual([p["key"] for p in O.page()["parts"]][:3], order)
+        self.assertEqual([p["key"] for p in O.page()["parts"]][:3], order[:3])
         kept = json.loads(self.dump()["people"][-1]["data"])
         self.assertEqual(set(kept) & {k for k, *_ in O.PARTS}, {"lately", "loved"})
         self.assertNotIn("score", kept["lately"][0])
@@ -223,6 +223,105 @@ class Online(Clean):
         self.signin()
         self.show("private-game")
         self.assertNotIn("3 of 4", self.there())
+
+    def steam(self, answer):
+        """A Steam key is there, and `answer` is what Steam says about your part of a game."""
+        core.save_config({**core.load_config(), "steam": {"steamid64": "76561190000000001", "api_key": "KEY"}})
+        m = mock.patch.object(feats, "_mine", answer)
+        m.start()
+        self.addCleanup(m.stop)
+
+    def own_(self):
+        """What the service keeps of the person who is signed in here, and of nobody else."""
+        d = self.dump()
+        who = next(p["who"] for p in d["people"] if p["handle"] == O.page()["handle"])
+        return {k: [x for x in some if x.get("who") == who] for k, some in d.items()}
+
+    def test_a_private_game_is_nowhere_on_it(self):
+        def private(*_):
+            raise RuntimeError("HTTP 403")
+        self.steam(private)
+        self.addCleanup(lambda: [f.unlink() for f in feats.FOLDER.glob("10.json")])
+        self.signin()
+        self.show("nowhere", "all", [k for k, *_ in O.PARTS])
+        self.assertNotIn("Played One", json.dumps(self.own_()))                      # Steam was not asked yet: it waits
+        self.assertTrue(O.NOW["check"])
+        games = [i for i in core.load_json(core.LIBRARY)["items"] if i["medium"] == "game"]
+        self.assertTrue(feats.ask_private(games))
+        self.assertEqual(list(feats.private(games).values()), [True])
+        O.send()
+        self.assertFalse(O.NOW["check"])
+        self.assertNotIn("Played One", json.dumps(self.own_()))                      # and private is what it said
+        next(iter(feats.FOLDER.glob("10.json"))).unlink()
+        with mock.patch.object(feats, "_mine", lambda *_: {}):
+            self.assertTrue(feats.ask_private(games))
+        O.send()
+        self.assertIn("Played One", json.dumps(self.own_()))
+
+    def test_whole_lists(self):
+        self.signin()
+        parts = [k for k, *_ in O.PARTS]
+        self.show("everything", "all", parts)
+        there = lambda: {l["what"]: json.loads(l["data"]) for l in self.own_()["lists"]}
+        self.assertEqual({k: [t["title"] for t in v] for k, v in there().items()}, {"movie": ["Loved One"], "tv": ["Planned One"], "game": ["Played One"], "feats": ["Played One"]})
+        self.assertNotIn("MISSING ONE", json.dumps(there()))
+        O.act({"op": "set", "kinds": [*parts, "movie", "game"]}, 1)                  # series are switched off
+        self.assertEqual(set(there()), {"movie", "game", "feats"})
+        self.assertEqual({k["key"]: k["on"] for k in O.page()["kinds"]}["tv"], False)
+        self.show("everything", "all", [k for k in parts if k not in ("rated", "played", "lately", "plan", "loved", "feats")])
+        self.assertEqual(set(there()), {"movie", "game"})
+        for word in ("score", "hours", "2026-12-01"):
+            self.assertNotIn(word, json.dumps(there()))
+        self.show("everything", "all", [k for k in parts if k != "lists"])
+        self.assertEqual(set(there()), {"feats"})
+        self.assertNotIn("everything?of=movie", self.there())
+
+    def test_only_the_list_that_changed_is_sent(self):
+        self.signin()
+        self.show("some-lists", "all", [k for k, *_ in O.PARTS])
+        D.do({"op": "set", "id": self.ref("Planned One"), "rating": 7}, {}.get, lambda *_: None)
+        with mock.patch.object(O, "_ask", wraps=O._ask) as ask:
+            O.send()
+        self.assertEqual([set(c.args[2]["lists"]) for c in ask.call_args_list if len(c.args) > 2 and "lists" in (c.args[2] or {})], [{"tv"}])
+        with mock.patch.object(O, "PARCEL", 10):                                      # each in its own parcel
+            O.act({"op": "set", "value": "off"}, 1)
+            O.act({"op": "set", "value": "all"}, 1)
+        self.assertEqual(len(self.own_()["lists"]), 4)
+
+    def test_the_lists_and_a_title_in_the_app(self):
+        self.signin()
+        self.show("app-lists", "link", [k for k, *_ in O.PARTS])
+        lib, key = core.load_json(core.LIBRARY), "profile:" + O.page()["link"].split("/u/")[1].replace("/", ":")
+        d = X.page({"key": key}, lib)
+        rows = {p["row"]["title"]: p["row"] for p in d["parts"] if p.get("row")}
+        film = rows["Films"]["tiles"][0]
+        q = dict(urllib.parse.parse_qsl(film["theirs"]))
+        self.assertEqual(q["key"], key)
+        got = X.theirs(q, lib)
+        self.assertEqual((got["title"], [(f["label"], f["value"]) for f in got["facts"]], got["own"]["id"]), ("Loved One", [("Rating", "10"), ("State", "Watched"), ("Finished", "1 December")], self.ref("Loved One")))
+        self.assertIn("you gave it 10", got["you"])
+        game = X.theirs(dict(urllib.parse.parse_qsl(rows["Most played"]["tiles"][0]["theirs"])), {"items": []})
+        self.assertEqual(([f["title"] for f in game["feats"]], game["done"], game["you"]), (["Rare Thing", "Common"], 3, "It is not in your library."))
+        rare = next(p for p in d["parts"] if p["kind"] == "rarest")["tiles"][0]
+        self.assertEqual(rare["theirs"], rows["Most played"]["tiles"][0]["theirs"])
+        lists = X.listing({"key": key, "of": "movie"}, lib)
+        self.assertEqual((lists["title"], [t["title"] for t in lists["tiles"]], lists["more"]), ("Films of \u00c5sa Test", ["Loved One"], False))
+        for wrong in ({"key": key, "of": "tv", "q": "nothing like it"}, ):
+            self.assertEqual(X.listing(wrong, lib)["tiles"], [])
+        self.assertIn("error", X.listing({"key": "profile:app-lists", "of": "movie"}, lib))      # not without the link
+        self.assertIn("error", X.theirs({"key": "profile:app-lists", "title": q["title"]}, lib))
+        self.assertIn("error", X.theirs({"key": key, "title": "movie-9999999999"}, lib))
+        self.assertRaises(ValueError, X.listing, {"key": key, "of": "evil"}, lib)
+
+    def test_a_long_list_is_narrowed_and_sorted_here(self):
+        all_ = [{"title": f"T{n:03}", "kind": "movie", "score": n % 10 + 1, "year": 2100 - n, "state": "completed" if n % 2 else "planned", "genres": ["Drama"] if n % 3 else ["Comedy"], "ref": f"movie-{n:010}"} for n in range(400)]
+        with mock.patch.object(O, "_ask", return_value={"handle": "long", "name": "Long", "tiles": all_}) as ask:
+            go = lambda **q: X.listing({"key": "profile:long-one", "of": "movie", **q}, {"items": []})
+            one = go()
+            self.assertEqual((len(one["tiles"]), one["more"], one["note"], [g["key"] for g in one["groups"]]), (150, True, "400 titles", ["status", "genre", "sort"]))
+            self.assertEqual((len(go(page=3)["tiles"]), go(page=3)["more"], len(go(pages=3)["tiles"])), (100, False, 400))
+            self.assertEqual((go(status="planned")["note"], go(genre="Comedy")["note"], go(q="t00")["note"], go(sort="rating")["tiles"][0]["given"], go(sort="year")["tiles"][0]["title"]), ("200 titles", "134 titles", "10 titles", 10, "T000"))
+            self.assertEqual(ask.call_count, 1)                                       # asked once, not for every page
 
     def test_another_pc_of_yours_agrees(self):
         sub = self.signin()

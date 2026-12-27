@@ -188,7 +188,7 @@ public sealed partial class MainWindow : Window
     async void After(UserControl last, Action then) { last.IsHitTestVisible = false; if (Look.Motion) await Task.Delay(330); last.IsHitTestVisible = true; if (view != last) then(); }
     void Mark()
     {
-        var own = view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView or OthersView;        // these belong to no section
+        var own = view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView or OthersView or TheirsView or ListView_ { Others: true };        // these belong to no section
         foreach (RadioButton t in Tabs.Children) t.IsChecked = !own && (string)t.Tag == mode;
         Look.Show(ring, view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = veil; SearchButton.Foreground = ink;
         var field = (view as SearchView)?.Field; if (Asking.Children.FirstOrDefault() != field) { Asking.Children.Clear(); if (field is not null) Asking.Children.Add(field); }
@@ -234,7 +234,7 @@ public sealed partial class MainWindow : Window
     public bool Back()
     {
         if (past.Count == 0 || view is null) return false;
-        var gone = view; if (gone is IScreen v) v.Moved -= Tint; if (gone is TitleView { Face: { } face }) Motion.Take("back", face); Sound.Stop();
+        var gone = view; if (gone is IScreen v) v.Moved -= Tint; if ((gone as TitleView)?.Face is { } face || (face = (gone as TheirsView)?.Face) is not null) Motion.Take("back", face); Sound.Stop();
         var (last, focus, from, how) = past.Pop(); make = how;
         if (worn.Remove(last)) { var anew = how(); Host.Children.Insert(Host.Children.IndexOf(last), anew); (last as IScreen)?.Sleep(); Host.Children.Remove(last); old.Remove(last); (last, focus, from) = (anew, null, null); }       // it was drawn with a choice you have changed since
         last.Visibility = Visibility.Visible; last.IsHitTestVisible = true; view = last; gone.IsHitTestVisible = false; var s = (IScreen)last; s.Moved += Tint; s.Wake(); Tint(); Mark();
@@ -304,13 +304,13 @@ public sealed partial class MainWindow : Window
         if (Choose is not null && view is WelcomeView) { Choose(t); return; }
         if (view is SectionView s && s.Pick(t)) return;
         if (t.More is not null) { List(t.More); return; }
-        if (t.Link is not null) { Look.Browse(t.Link); return; }
+        if (t.Link is not null && t.Theirs is null) { Look.Browse(t.Link); return; }
         Page(t);
     }
     public void Page(Tile t, UIElement? cover = null)
     {
-        if (t.Id is null && t.Key is null) return;
-        (view as SearchView)?.Keep(t); Motion.Take("cover", cover ?? Look.Picture(t.Holder)); Push(() => t.Kind == "profile" ? new OthersView(t) : new TitleView(t), t);
+        if (t.Id is null && t.Key is null && t.Theirs is null) return;
+        (view as SearchView)?.Keep(t); Motion.Take("cover", cover ?? Look.Picture(t.Holder)); Push(() => t.Kind == "profile" ? new OthersView(t) : t.Theirs is not null ? new TheirsView(t) : new TitleView(t), t);
     }
     public void List(string query) => Push(() => new ListView_(query));
     void OnSearch(object sender, RoutedEventArgs e) { if (view is SearchView s) s.Land(); else Push(() => new SearchView("")); }

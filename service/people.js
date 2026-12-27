@@ -57,7 +57,7 @@ const json = async (request, most) => { try { const d = JSON.parse(await body(re
 
 const site = (request) => process.env.SITE || new URL(request.url).origin;
 const link = (request, p) => (p.handle && p.mode !== "off" ? `${site(request)}/u/${p.handle}${p.mode === "link" ? `/${p.code}` : ""}` : "");
-const own = async (request, p) => ({ handle: p.handle || "", mode: p.mode, parts: JSON.parse(p.parts), link: link(request, p), down: !!p.down, at: Number(p.at), wide: await store.bannerStamp(p.who) });
+const own = async (request, p) => ({ handle: p.handle || "", mode: p.mode, parts: JSON.parse(p.parts), link: link(request, p), down: !!p.down, at: Number(p.at), wide: await store.bannerStamp(p.who), lists: Object.fromEntries((await store.lists(p.who)).map((l) => [l.what, l.stamp])) });
 
 /* ------------------------------------------------ your own profile */
 async function signin(request) {
@@ -70,7 +70,7 @@ async function mine(request) {
   const p = await me(request);
   if (request.method === "GET") return say(200, await own(request, p));
   if (request.method === "DELETE") { await store.forget(p.who, !!p.down); return say(200, { ok: true }); }
-  const b = await json(request, 2_600_000), to = {};
+  const b = await json(request, 4_000_000), to = {};
   if (p.down) throw new No(403, "This profile was taken down because of the rules. You can still delete it.");
   if ("handle" in b) { to.handle = clean.handle(b.handle); if (!to.handle) throw new No(400, "An address has 3 to 24 letters, digits or single hyphens. Some words are kept back."); }
   if ("mode" in b) { if (!["off", "link", "all"].includes(b.mode)) throw new No(400, "That could not be read."); to.mode = b.mode; }
@@ -89,7 +89,19 @@ async function mine(request) {
     else if ("face" in b) { to.face = clean.face(b.face); to.stamp = to.face ? hash(to.face).slice(0, 12) : ""; }
   }
   if (!await store.change(p.who, { ...to, at: Date.now() })) throw new No(409, "Somebody else has this address. Try another.");
+  await lists(p.who, mode === "off" ? {} : shown, clean.parts(was), b.lists);
   return say(200, await own(request, await store.byWho(p.who)));
+}
+/// What was switched off is gone from the whole lists too: they go at once, and the app brings them again without it.
+async function lists(id, shown, was, sent) {
+  const less = ["rated", "played", "lately", "plan"].some((k) => was[k] && !shown[k]);
+  for (const l of await store.lists(id)) if (less || !clean.may(l.what, shown)) await store.drop(id, l.what);
+  for (const [what, l] of Object.entries(sent && typeof sent === "object" ? sent : {})) {
+    if (!clean.may(what, shown)) continue;
+    const all = clean.whole(what, l?.tiles, shown), stamp = /^[\w-]{12}$/.test(l?.stamp || "") ? l.stamp : "";
+    if (all.length && stamp) await store.keep(id, what, stamp, all, clean.KIND.includes(what) ? all.slice(0, 24) : []);
+    else await store.drop(id, what);
+  }
 }
 async function leave(request) { const t = bearer(request); if (t) await store.shut(hash(t)); return say(200, { ok: true }); }
 
@@ -100,11 +112,38 @@ async function seen(name, key) {
   return p && !p.down && (p.mode === "all" || p.mode === "link" && key && same(key, p.code)) ? p : null;
 }
 const picture = (p, what = "face", stamp = p.stamp) => (stamp ? `/api/people/${what}?${new URLSearchParams({ handle: p.handle, ...(p.mode === "link" ? { key: p.code } : {}), v: stamp })}` : "");
-const shown = async (p) => { const wide = picture(p, "banner", await store.bannerStamp(p.who)); return { handle: p.handle, name: p.name, about: p.about, face: picture(p), at: Number(p.at), ...JSON.parse(p.data), ...(wide ? { wide } : {}) }; };
+const shown = async (p) => { const [stamp, all] = await Promise.all([store.bannerStamp(p.who), store.lists(p.who)]), wide = picture(p, "banner", stamp); return { lists: Object.fromEntries(all.map((l) => [l.what, l.n])), shelves: Object.fromEntries(clean.KIND.map((k) => [k, all.find((l) => l.what === k)]).filter(([, l]) => l).map(([k, l]) => [k, JSON.parse(l.first)])), handle: p.handle, name: p.name, about: p.about, face: picture(p), at: Number(p.at), ...JSON.parse(p.data), ...(wide ? { wide } : {}) }; };
 
 async function get(q) {
   const p = await seen(q.get("handle"), q.get("key"));
   return p ? say(200, await shown(p)) : say(404, { error: "Nothing here" });
+}
+/// A whole list. The achievements inside a game are read with that game.
+async function whole(p, what) {
+  if (!clean.LISTS.includes(what)) return null;
+  const all = await store.list(p.who, what), page = JSON.parse(p.data)[what];
+  const got = all.length ? all : Array.isArray(page) ? page : [];
+  return got.length ? got.map(({ all: _, ...t }) => t) : null;
+}
+/// All that this person shows of one title, put together from every place it stands in.
+async function about(p, ref) {
+  if (!clean.isRef(ref)) return null;
+  const d = JSON.parse(p.data), kind = ref.split("-")[0], got = {};
+  const take = (all) => { const t = (Array.isArray(all) ? all : []).find((x) => x.ref === ref); for (const [k, v] of Object.entries(t || {})) if (v && k !== "sub" && !(k in got && got[k])) got[k] = v; };
+  take(await store.list(p.who, kind));
+  for (const k of ["loved", "played", "lately", "plan"]) take(d[k]);
+  take(d.rated?.[kind]);
+  if (kind === "game") { take(await store.list(p.who, "feats")); take(d.feats); }
+  if (!got.title) for (const k of ["loved", "played", "lately", "plan"]) take(await store.list(p.who, k));
+  return got.title ? got : null;
+}
+async function rows(q) {
+  const p = await seen(q.get("handle"), q.get("key")), tiles = p && await whole(p, q.get("of"));
+  return tiles ? say(200, { handle: p.handle, name: p.name, tiles }) : say(404, { error: "Nothing here" });
+}
+async function title(q) {
+  const p = await seen(q.get("handle"), q.get("key")), t = p && await about(p, q.get("title"));
+  return t ? say(200, { handle: p.handle, name: p.name, face: picture(p), title: t }) : say(404, { error: "Nothing here" });
 }
 async function face(q, from = store.face) {
   const p = await seen(q.get("handle"), q.get("key")), b = p ? Buffer.from(await from(p.who), "base64") : null;
@@ -116,7 +155,11 @@ async function find(q) {
 }
 async function visit(q) {
   const p = await seen(q.get("handle"), q.get("key")), nonce = code();
-  return p ? html(200, look.profile(await shown(p), p.mode === "link" ? p.code : "", nonce), p.mode === "all", nonce) : html(404, look.nothing());
+  if (!p) return html(404, look.nothing());
+  const key = p.mode === "link" ? p.code : "", at = `/u/${p.handle}${key && `/${key}`}`, who = { handle: p.handle, name: p.name || p.handle, face: picture(p), accent: JSON.parse(p.data).accent, key, at };
+  if (q.has("title")) { const t = await about(p, q.get("title")); return t ? html(200, look.title(t, who, nonce), false, nonce) : html(404, look.nothing()); }
+  if (q.has("of")) { const all = await whole(p, q.get("of")); return all ? html(200, look.whole(q.get("of"), all, who, q, nonce), false, nonce) : html(404, look.nothing()); }
+  return html(200, look.profile({ ...await shown(p), at }, key, nonce), p.mode === "all", nonce);
 }
 
 /* ------------------------------------------------ when something is not right */
@@ -140,7 +183,7 @@ async function desk(request) {
   return html(200, look.desk(await store.reports(), key, WHY));
 }
 
-const WAYS = { signin: ["POST", signin], me: ["GET POST DELETE", mine], out: ["POST", leave], get: ["GET", (_, q) => get(q)], face: ["GET", (_, q) => face(q)], banner: ["GET", (_, q) => face(q, store.banner)], find: ["GET", (_, q) => find(q)], page: ["GET", (_, q) => visit(q)], report: ["GET POST", report], desk: ["GET POST", desk] };
+const WAYS = { signin: ["POST", signin], me: ["GET POST DELETE", mine], out: ["POST", leave], get: ["GET", (_, q) => get(q)], list: ["GET", (_, q) => rows(q)], title: ["GET", (_, q) => title(q)], face: ["GET", (_, q) => face(q)], banner: ["GET", (_, q) => face(q, store.banner)], find: ["GET", (_, q) => find(q)], page: ["GET", (_, q) => visit(q)], report: ["GET POST", report], desk: ["GET POST", desk] };
 export async function people(request) {
   const u = new URL(request.url), q = new URLSearchParams(u.search), on = /^\/u\/([^/]+)(?:\/([^/]+))?\/?$/.exec(u.pathname);       // whether the address arrives as it was typed or as vercel.json rewrote it
   if (on) { q.set("handle", on[1]); if (on[2]) q.set("key", on[2]); }

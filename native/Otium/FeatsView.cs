@@ -105,7 +105,7 @@ public sealed partial class FeatsView : UserControl
         }
         Next(); Look.Put(under, string.Join(" ", new[] { left && d.Hidden > 0 ? $"{(list.Count > 0 ? $"{N(d.Hidden)} more" : N(d.Hidden))} {(d.Hidden == 1 ? "is" : "are")} hidden. Steam tells what {(d.Hidden == 1 ? "it is" : "they are")} once you have {(d.Hidden == 1 ? "it" : "them")}." : null, d.Note }.Where(s => !string.IsNullOrEmpty(s))));
     }
-    static Grid Card(Feat f)
+    internal static Grid Card(Feat f)
     {
         var g = new Grid { ColumnSpacing = 14, Padding = new(12), CornerRadius = new(12), Background = Look.Ink(0x12), MinHeight = 88 }; g.ColumnDefinitions.Add(new() { Width = new(64) }); g.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         var icon = new Image { Width = 64, Height = 64, Stretch = Stretch.UniformToFill, Opacity = f.Done ? 1 : 0.8 }; g.Children.Add(new Border { Width = 64, Height = 64, CornerRadius = new(8), Background = Look.Ink(0x14), VerticalAlignment = VerticalAlignment.Top, Child = icon });

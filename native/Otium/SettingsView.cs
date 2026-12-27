@@ -251,7 +251,7 @@ public sealed partial class SettingsView : UserControl, IScreen
             var box = new TextBox { Text = d.Handle != "" ? d.Handle : d.Suggest, PlaceholderText = "your-name", MaxLength = 24, Width = 220, Style = Look.Of("Field"), IsSpellCheckEnabled = false }; AutomationProperties.SetName(box, "The end of your address");
             async void Save() { var t = box.Text.Trim().ToLowerInvariant(); if (d.Handle == "" || t == d.Handle) return; if (!await Public.Do(new Ask { Op = "set", Name = t })) box.Text = d.Handle; }
             box.LostFocus += (_, _) => Save(); box.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) Save(); };
-            var on = d.Parts.Where(p => p.On).Select(p => p.Key).ToHashSet(); string[] top = ["banner", "face"]; var order = d.Parts.Where(p => !top.Contains(p.Key)).Select(p => p.Key).ToList();
+            var on = d.Parts.Concat(d.Kinds).Where(p => p.On).Select(p => p.Key).ToHashSet(); string[] top = ["banner", "face"]; var order = d.Parts.Where(p => !top.Contains(p.Key)).Select(p => p.Key).ToList();
             async void Who(string mode)
             {
                 if (mode == d.Mode) return; void Back() { shownAs = ""; Page_(); }
@@ -271,7 +271,14 @@ public sealed partial class SettingsView : UserControl, IScreen
             })]));
             var sorter = new Sorter([.. d.Parts.Where(p => !top.Contains(p.Key)).Select(p => new Sorter.Entry(p.Key, p.Label, p.On, p.Text))]);
             sorter.Changed += all => { order = [.. all.Select(e => e.Key)]; foreach (var e in all) if (e.On) on.Add(e.Key); else on.Remove(e.Key); Chosen(); };
-            parts.Children.Add(Group("What is on it", Line("Only what you switch on is sent", "Drag the parts into the order you like.", sorter, true)));
+            var all = d.Parts.All(p => p.On) && d.Kinds.All(k => k.On) ? null : Look.Button("Show everything", "Small", async () =>
+            {
+                var less = d.Parts.Concat(d.Kinds.Where(k => k.N > 0)).Where(p => !on.Contains(p.Key)).Select(p => p.Label.ToLower()).ToList(); if (less.Count == 0) { MainWindow.Now.Say("Everything is on it already"); return; }
+                if (!await MainWindow.Now.Sure("Show everything on your profile?", $"This adds: {string.Join(", ", less)}. You can switch each of them off again.", "Show everything")) return;
+                foreach (var p in d.Parts.Concat(d.Kinds)) on.Add(p.Key); shownAs = ""; await Public.Do(new Ask { Op = "set", Kinds = [.. on], Rows = order });
+            });
+            parts.Children.Add(Group("What is on it", Line("Only what you switch on is sent", "Drag the parts into the order you like.", all), new Border { Padding = new(0, 14, 0, 14), Child = sorter }));
+            if (d.Kinds.Any(k => k.N > 0)) parts.Children.Add(Group("Which lists", [.. d.Kinds.Where(k => k.N > 0).Select(k => { var w = Switch(k.On, o => { if (o) on.Add(k.Key); else on.Remove(k.Key); Chosen(); }); AutomationProperties.SetName(w, "List of " + k.Label.ToLower()); return Line(k.Label, $"{k.N:N0} {(k.Key == "music" ? "songs" : k.N == 1 ? "title" : "titles")}", w); })]));
             parts.Children.Add(d.Front.Count > 0 ? Group("First among your favourites", [.. d.Front.Select(a => Line(a.Label, null, Look.Button("Take back", "Small", () => _ = Public.First(a.Key, a.Label, false))))]) : Group("First among your favourites", Line("None chosen", "They stand by your rating. Right-click a title and choose \u201CPut first on my profile\u201D.", null)));
             parts.Children.Add(d.Apart.Count > 0 ? Group("Titles you keep off it", [.. d.Apart.Select(a => Line(a.Label, null, Look.Button("Put back", "Small", () => _ = Public.Apart(a.Key, a.Label, false))))]) : Group("Titles you keep off it", Line("None", "Right-click a title and choose \u201CKeep off my profile\u201D.", null)));
             if (d.Mode == "link") leave.Add(Line("Make a new link", "The old one stops working at once.", Look.Button("New link", "Small", () => _ = Public.Do(new Ask { Op = "fresh" }))));
