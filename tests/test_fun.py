@@ -85,11 +85,35 @@ class Shuffle(Fun):
         self.assertEqual((got["pick"]["kind"], got["shape"]), ("music", "square"))
 
     def test_the_reel_stops_at_the_picked_one(self):
-        for many in (1, 2, 5, 60):
+        for many in (2, 5, F.REEL - 1, F.REEL, 60):
             got = self.spin([item("movie", n, "planned") for n in range(many)])
-            self.assertEqual((len(got["tiles"]), got["count"]), (F.REEL, many))
+            self.assertEqual((len(got["tiles"]), got["count"], got["only"]), (F.REEL, many, None))
             self.assertEqual(got["tiles"][got["at"]]["id"], got["pick"]["id"])
             self.assertNotIn("blurb", got["tiles"][0])
+
+    def test_a_few_titles_take_turns_and_do_not_tell_who_wins(self):
+        for many in (2, 3, 5, 12):
+            lib = [item("movie", n, "planned") for n in range(many)]
+            for _ in range(20):
+                got = self.spin(lib)
+                row = [t["id"] for t in got["tiles"]]
+                self.assertEqual(len(set(row[:many])), many)                    # all of them pass before one comes twice
+                self.assertIn(got["pick"]["id"], row[:got["at"]])
+                self.assertTrue(all(a != b for a, b in zip(row, row[1:])))
+        # What stands in the middle before the start is not always the winner, and not always the other one
+        two = [item("movie", 1, "planned"), item("movie", 2, "planned")]
+        self.assertEqual({got["tiles"][5]["id"] == got["pick"]["id"] for got in (self.spin(two) for _ in range(60))}, {True, False})
+
+    def test_one_title_stands_alone_and_says_so(self):
+        one, new = [item("movie", 1, "planned")], [card("movie", 1)]
+        got = self.spin(one)
+        self.assertEqual(([t["id"] for t in got["tiles"]], got["at"], got["count"]), (["movie1"], 0, 1))
+        self.assertEqual(got["only"], "This is the only title on your plan")
+        self.assertEqual(self.spin(one + [item("tv", 2, "planned", genres=["Comedy"])], genre="Drama")["only"], "This is the only title on your plan that fits what you chose")
+        self.assertEqual(self.spin(one + [item("game", 3, "planned", year=date.today().year + 1)])["only"], "This is the only title on your plan that is out already")
+        self.assertEqual(self.spin([item("movie", 1, rating=9)], **{"from": "again"})["only"], "This is the only title worth another time")
+        self.assertEqual(self.spin([], new, **{"from": "new"})["only"], "This is the only suggestion right now")
+        self.assertEqual(self.spin([], new, mood="light", **{"from": "new"})["only"], "This is the only suggestion that fits what you chose")
 
     def test_no_title_comes_back_soon(self):
         lib = [item("movie", n, "planned") for n in range(30)]
@@ -126,6 +150,9 @@ class Shuffle(Fun):
         self.assertIn(got["pick"]["id"], ("movie2", "movie3"))
         self.assertEqual((got["count"], asked[0]["status"], asked[0]["page"]), (2, "completed", "1"))
         self.assertIn("Out of 2 in “Your films”", got["pick"]["why"])
+        self.assertIsNone(got["only"])
+        got = F.spin({"list": "kind=movie&src=mine"}, {"items": lib}, lambda: [], ON, None, lambda q: {**listing(q), "tiles": listing(q)["tiles"][:1]})
+        self.assertEqual((len(got["tiles"]), got["only"]), (1, "This is the only title in “Your films”"))
 
 
 class Games(Fun):

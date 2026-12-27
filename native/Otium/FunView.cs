@@ -25,7 +25,7 @@ public sealed partial class FunView : UserControl, IScreen
 
     public FunView(string? list = null)
     {
-        this.list = list; others.Children.Add(title); go = Look.Button("Shuffle", "Lead", () => _ = Spin()); more = Look.Button("More about it", "Act", Open); add = Look.Button("Add to plan", "Act", Add); no = Look.Button("Not for me", "Act", No); go.MinWidth = 150;
+        this.list = list; others.Children.Add(title); go = Look.Button("Shuffle", "Lead", () => { if (now?.Only is null) _ = Spin(); else Elsewhere(); }); more = Look.Button("More about it", "Act", Open); add = Look.Button("Add to plan", "Act", Add); no = Look.Button("Not for me", "Act", No); go.MinWidth = 150;
         foreach (var b in new[] { go, more, add, no }) acts.Children.Add(b); foreach (var b in new[] { more, add, no }) Look.Show(b, false); foreach (var t in new[] { name, meta, why }) about.Children.Add(t);
         var words = new StackPanel { Children = { new StackPanel { Margin = new(56, 62, 56, 0), Spacing = 14, Children = { Look.Across(others), Look.Across(tools) } }, new Border { Height = 18 }, reel, new Border { Height = 12 }, new Border { Padding = new(56, 0, 56, 0), Child = about }, new Border { Height = 14 }, acts, new Border { Height = 34 } } };
         back.Fill = scene; stage.Children.Add(back); stage.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { IsHitTestVisible = false, Fill = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1), GradientStops = { top, middle, end } } }); stage.Children.Add(words);
@@ -78,19 +78,34 @@ public sealed partial class FunView : UserControl, IScreen
     {
         var me = ++turn; won = null; busy = false; var d = await (next = Draw()); if (me != turn) return; if (genre != "" && d is { Error: null } && d.Genres.All(g => g.Value != genre)) { genre = ""; await Fill(); return; }        // the kind you chose has none of that genre
         now = d; next = Task.FromResult(d); Say(d); if (d is not null && list is null) Fill(d.Genres); if (asleep) return;
-        if (d is { Tiles.Count: > 0 }) { reel.Visibility = Visibility.Visible; reel.Show(d.Tiles, d.Shape == "square"); _ = Backdrop(null, me); } else Look.Show(reel, false);
-        if (list is not null) { title.Text = "Pick one for me"; tools.Children.Clear(); tools.Children.Add(new TextBlock { Text = d is { Count: > 0 } ? $"From the list you came from, {d.Count:N0} titles" : "", Style = Look.Of("Soft"), Height = 20 }); if (d is { Count: > 0 }) _ = Spin(); }
+        if (d is { Tiles.Count: > 0 }) { reel.Visibility = Visibility.Visible; reel.Show(d.Tiles, d.Shape == "square"); _ = Backdrop(won, me); } else Look.Show(reel, false);
+        if (list is not null) { title.Text = "Pick one for me"; tools.Children.Clear(); tools.Children.Add(new TextBlock { Text = d is { Count: > 0 } ? $"From the list you came from, {(d.Count == 1 ? "one title" : $"{d.Count:N0} titles")}" : "", Style = Look.Of("Soft"), Height = 20 }); if (d is { Count: > 0, Only: null }) _ = Spin(); }
     }
     /// What stands under the reel while nothing has been picked.
     void Say(SpinData? d)
     {
         name.Text = d is null ? "" : d.Count == 0 ? "Nothing to draw from" : d.Count == 1 ? "One title is in the draw" : $"{d.Count:N0} titles are in the draw"; Look.Put(meta, d is null && next is { IsCompleted: true } ? "The app's engine did not answer. Try again." : d?.Empty ?? (d is { Count: > 0 } ? "Let one of them find you." : null)); Look.Put(why, null);
         go.Content = "Shuffle"; go.IsHitTestVisible = true; if (d is { Count: 0 } && go.FocusState != FocusState.Unfocused) tools.Children.OfType<ComboBox>().FirstOrDefault()?.Focus(FocusState.Programmatic); go.IsEnabled = d is { Count: > 0 }; foreach (var b in new[] { more, add, no }) Look.Show(b, false);
+        Look.Show(go, true); if (d is { Only: { } only, Pick: { } pick }) Alone(pick, only);
+    }
+    /// One title and nothing to draw: it is simply shown, and the button leads to where there is more.
+    void Alone(Tile pick, string only)
+    {
+        won = pick; name.Text = pick.Title; Look.Put(meta, pick.Meta); Look.Put(why, only); Label();
+        var way = list is not null ? null : from != "new" ? "Try something new" : (genre, mood) switch { ("", "") => null, (_, "") => "Clear the genre", ("", _) => "Clear the mood", _ => "Clear genre and mood" };
+        if (way is not null) go.Content = way; else { if (go.FocusState != FocusState.Unfocused) more.Focus(FocusState.Programmatic); Look.Show(go, false); }
+    }
+    void Elsewhere()
+    {
+        if (next is not { IsCompleted: true }) return;          // pressed twice: the first one is still being answered
+        if (from != "new") { from = "new"; foreach (var p in tools.Children.OfType<RadioButton>()) p.IsChecked = p.Content as string == "Something new"; _ = Fill(); return; }
+        genre = ""; if (mood != "" && moods is not null) moods.SelectedIndex = 0; else _ = Fill();          // the box of moods draws anew by itself
     }
     public async Task Spin()
     {
-        if (busy || asleep) return; busy = true; var me = ++turn; if (scroll.VerticalOffset > 1) scroll.ChangeView(null, 0, null);
+        if (busy || asleep || now?.Only is not null) return; busy = true; var me = ++turn; if (scroll.VerticalOffset > 1) scroll.ChangeView(null, 0, null);
         go.IsHitTestVisible = false; if (Look.Motion) about.Opacity = 0; var d = await (next ??= Draw()); if (me != turn) return; next = null; if (d is not { Pick: { } pick }) { about.Opacity = 1; now = d; Say(d); busy = false; go.IsHitTestVisible = true; return; }
+        if (d.Only is not null) { about.Opacity = 1; busy = false; await Fill(); return; }          // only one is left
         now = d; won = null; foreach (var b in new[] { more, add, no }) Look.Show(b, false); if (!await reel.Run(d.Tiles, d.At, d.Shape == "square")) { if (me == turn) { about.Opacity = 1; busy = false; go.IsHitTestVisible = true; } return; }
         if (me != turn) return; won = pick; busy = false; name.Text = pick.Title; Look.Put(meta, pick.Meta); Look.Put(why, pick.Why); go.Content = "Shuffle again"; go.IsHitTestVisible = true; Label(); about.Opacity = 1; Motion.Enter(about, 0, 16, 0, 360); foreach (var b in acts.Children) if (b.Visibility == Visibility.Visible && b != go) Motion.FadeIn(b, 240);
         _ = Backdrop(pick, me); next = Draw(); if (await next is { Pick: { } then } ready && me == turn) foreach (var t in ready.Tiles.Skip(ready.At - 3).Take(6).Append(then)) { if (me != turn) return; await Art.File_(t.Cover, () => me == turn); }       // the next draw is ready before you ask for it
@@ -114,7 +129,7 @@ public sealed partial class FunView : UserControl, IScreen
         if (await Engine.Post("do", new Ask { Op = "add", Key = t.Key }) is { Ok: true } a) { (t.AddedUid, t.Id) = (a.Uid ?? "", a.Id); MainWindow.Now.Added(a, t.Title, t.Kind, null, t.Key, () => { (t.AddedUid, t.Id) = (null, null); if (won == t) Label(); }, this); }
         else { t.AddedUid = null; if (won == t) Label(); MainWindow.Now.Say("That did not work. Try again."); }
     }
-    async void No() { if (won is not { Key: { } key } t || busy) return; next = null; await MainWindow.Now.Never(key, t.Title); if (won == t) await Spin(); }
+    async void No() { if (won is not { Key: { } key } t || busy) return; next = null; await MainWindow.Now.Never(key, t.Title); if (won != t) return; if (now?.Only is null) await Spin(); else await Fill(); }
 
     /* ---- the three games */
     /// The name of a game beside the title: everything there is to do stands in the first line, and the largest word is where you are.
@@ -161,8 +176,12 @@ public sealed partial class FunView : UserControl, IScreen
     internal (Tile? Won, Tile? Shown, bool Busy, int Count) Peek => (won, reel.Now, busy, now?.Count ?? 0);
 #endif
     public bool Key(VirtualKey k) { if (k == VirtualKey.Space && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not (Button or RadioButton or ComboBox)) { _ = Spin(); return true; } return false; }
-    public async Task Fresh() { if (list is null && await Engine.Get("fun", Wire.Default.FunData) is { Error: null } d) { data = d; if (!asleep) Games(d); } }
-    public void Land() => go.Focus(FocusState.Programmatic);
+    public async Task Fresh()
+    {
+        if (list is null && await Engine.Get("fun", Wire.Default.FunData) is { Error: null } d) { data = d; if (!asleep) Games(d); }
+        if (now?.Only is not null && from != "new" && list is null && !asleep) await Fill();          // there may be more than one by now
+    }
+    public void Land() => (go.Visibility == Visibility.Visible ? go : more).Focus(FocusState.Programmatic);
     public void Sleep() { if (asleep) return; asleep = true; turn++; wasAt = scroll.VerticalOffset; reel.Sleep(); scene.ImageSource = null; cards.Children.Clear(); rows.ItemsSource = null; busy = false; }
     public void Wake()
     {
