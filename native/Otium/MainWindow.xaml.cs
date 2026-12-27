@@ -147,6 +147,11 @@ public sealed partial class MainWindow : Window
     void Profile() { if (view is not ProfileView) Push(() => new ProfileView()); }
     /// Profiles of other people: by name, or with the link they sent.
     public void Others() { if (view is SearchView s) s.For("profile"); else Push(() => new SearchView("", "profile")); }
+    public void Ranks() => Push(() => new TiersView());
+    public void TierList(string id) => Push(() => new TierView(id));
+    public void TierFill(string id, bool board) => Push(() => new TierAddView(id, board));
+    /// A tier list changed. Only its own screens care: the library is what it was.
+    public void Ranked(UserControl? shown = null) { foreach (var p in past) if (p.View is TiersView or TierView or TierAddView) old.Add(p.View); if (view is TiersView or TierView or TierAddView && view != shown) _ = ((IScreen)view).Fresh(); }
     public void Notices() { if (view is NoticesView n) _ = n.Fresh(); else Push(() => new NoticesView()); }
     /// Where a message leads.
     public void Follow(NoticeWay to)
@@ -183,9 +188,9 @@ public sealed partial class MainWindow : Window
     async void After(UserControl last, Action then) { last.IsHitTestVisible = false; if (Look.Motion) await Task.Delay(330); last.IsHitTestVisible = true; if (view != last) then(); }
     void Mark()
     {
-        var own = view is ProfileView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView or OthersView;        // these belong to no section
+        var own = view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView or OthersView;        // these belong to no section
         foreach (RadioButton t in Tabs.Children) t.IsChecked = !own && (string)t.Tag == mode;
-        Look.Show(ring, view is ProfileView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = veil; SearchButton.Foreground = ink;
+        Look.Show(ring, view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = veil; SearchButton.Foreground = ink;
         var field = (view as SearchView)?.Field; if (Asking.Children.FirstOrDefault() != field) { Asking.Children.Clear(); if (field is not null) Asking.Children.Add(field); }
         Look.Show(Asking, field is not null); Look.Show(Middle, field is null); Look.Show(SearchButton, field is null); Arrange();
         Glide();
@@ -391,7 +396,14 @@ public sealed partial class MainWindow : Window
     static void Press(FrameworkElement on)
     {
         if (on is RadioButton r) ((Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider)new Microsoft.UI.Xaml.Automation.Peers.RadioButtonAutomationPeer(r)).Select();
+        else if (on is Microsoft.UI.Xaml.Controls.Primitives.ToggleButton t) ((Microsoft.UI.Xaml.Automation.Provider.IToggleProvider)new Microsoft.UI.Xaml.Automation.Peers.ToggleButtonAutomationPeer(t)).Toggle();
         else if (on is Button b) ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
+    }
+    /// X on a cover: in a tier list it is moved, anywhere else put into one.
+    void Seat()
+    {
+        if (FocusManager.GetFocusedElement(Root.XamlRoot) is not Button { DataContext: Tile { IsTitle: true } t } on || !Inside(on, Host)) return;
+        if (t.Seat is not null) Tiers.Move(on, t); else Tiers.Choose(on, t.Id, t.Key, t.Title, t.Kind);
     }
     /// One step with the arrows or the controller. Sideways stays in the row; up from the top reaches the tabs; the page follows.
     bool Step(FocusNavigationDirection go)
@@ -399,6 +411,7 @@ public sealed partial class MainWindow : Window
         walked = Environment.TickCount64;
         if (over is IOver o) return o.Key(go switch { FocusNavigationDirection.Left => VirtualKey.Left, FocusNavigationDirection.Right => VirtualKey.Right, FocusNavigationDirection.Up => VirtualKey.Up, _ => VirtualKey.Down });
         if (FocusManager.GetFocusedElement(Root.XamlRoot) is not FrameworkElement at) return FocusManager.TryMoveFocus(FocusNavigationDirection.Down, new FindNextElementOptions { SearchRoot = Host });
+        if (!Inside(at, Root)) { DependencyObject top = at; while (VisualTreeHelper.GetParent(top) is { } up) top = up; return (FocusManager.FindNextElement(go, new FindNextElementOptions { SearchRoot = top }) as Control)?.Focus(FocusState.Keyboard) ?? true; }       // a small sheet is open over the page: the controller stays in it
         var inBar = Inside(at, Bar); var side = go is FocusNavigationDirection.Left or FocusNavigationDirection.Right;
         if (inBar && go == FocusNavigationDirection.Up) return true;
         var next = FocusManager.FindNextElement(go, new FindNextElementOptions { SearchRoot = inBar && side ? Bar : Host }) as Control;
@@ -437,7 +450,8 @@ public sealed partial class MainWindow : Window
         var go = (fresh & 1) != 0 ? FocusNavigationDirection.Up : (fresh & 2) != 0 ? FocusNavigationDirection.Down : (fresh & 4) != 0 ? FocusNavigationDirection.Left : (fresh & 8) != 0 ? FocusNavigationDirection.Right : FocusNavigationDirection.None;
         if (go != FocusNavigationDirection.None) Step(go);
         if ((fresh & 0x1000) != 0 && FocusManager.GetFocusedElement(Root.XamlRoot) is FrameworkElement f) Press(f);   // A
-        if ((fresh & 0x2000) != 0) { if (over is not null) { Shut(); return; } Back(); } if (over is not null) return;                                                                            // B
+        if ((fresh & 0x2000) != 0) { if (over is not null) { Shut(); return; } if (Tiers.Shut()) return; Back(); } if (over is not null) return;                                                                            // B
+        if ((fresh & 0x4000) != 0) Seat();                                                                            // X
         if ((fresh & 0x8000) != 0) OnSearch(this, new());                                                             // Y
         if ((fresh & 0x300) != 0 && Tabs.Children.Count > 0)                                                          // shoulders
         {

@@ -1,5 +1,16 @@
 # Changelog
 
+## Next
+- Tier lists of your own: as many as you like, each with your own name, for example "Christopher Nolan movies". "Tier lists" on your profile opens them all, and that is where you create one.
+- Fill a list from one page: search everything or only your library, narrow it down, and press S, A, B, C, D or F on a card. Typing somebody's name brings their films. A list can mix films, games, books and everything else.
+- Drag a cover to another row or to another place in its row, or to the bottom to take it out. Without a mouse: its letter moves it to that row, Shift and an arrow move it by one, Delete takes it out, and X on a controller opens the same choices.
+- Every tier list has a row "Unranked" for titles you have not decided about. Put one there with +, or everything you found with one button, and drag it up when you know where it belongs.
+- Filters for what goes into a tier list: director, studio, author, developer or artist, actor, genre (several at once), years, score, language, length, format, and for your own titles your rating and status. Each one that is set is lit and can be taken off by itself. Only filters that work for a kind are shown.
+- "Save as a picture" on a tier list makes one picture of it, to save or to copy into a chat. It stays on your PC until you send it yourself.
+- "Add to tier list" on the page of a title, and in the menu of a cover, shows all your lists with S to F for each.
+- A title in a tier list does not have to be in your library, and placing it changes neither your library nor a rating. Lists are not sent to any site, but they are backed up and go along with online sync.
+- Pages, covers and facts from Wikipedia are back on PCs where Windows still keeps an old certificate that has run out.
+
 ## 3.7.0-beta.5
 - The shuffle no longer tells the result before it stops. When only a few titles are in the draw, all of them take turns on the reel, the winner too.
 - With one title there is nothing to draw, so the Lounge shows it once and says that it is the only one. The button beside it leads on: to "Something new", or back to all genres and moods.

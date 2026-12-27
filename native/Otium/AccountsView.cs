@@ -174,8 +174,8 @@ public sealed partial class AccountsView : UserControl
         foreach (var (k, l) in MainWindow.Sections)
         {
             var b = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = l, IsChecked = on.Contains(k), Style = Look.Of("Chip") };
-            b.Click += (_, _) => { if (b.IsChecked == true) on.Add(k); else on.Remove(k); if (on.Count == 0) { on.Add(k); b.IsChecked = true; } changed([.. MainWindow.Sections.Select(s => s.Key).Where(on.Contains)]); };
-            g.Children.Add(b);
+            void Turn() { if (on.Contains(k) == (b.IsChecked == true)) return; if (b.IsChecked == true) on.Add(k); else on.Remove(k); if (on.Count == 0) { on.Add(k); b.IsChecked = true; } changed([.. MainWindow.Sections.Select(s => s.Key).Where(on.Contains)]); }
+            b.Checked += (_, _) => Turn(); b.Unchecked += (_, _) => Turn(); g.Children.Add(b);
         }
         return g;
     }

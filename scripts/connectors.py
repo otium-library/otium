@@ -15,7 +15,6 @@ import json
 import os
 import re
 import socket
-import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -24,7 +23,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-from core import DATA, EXPORTS, SOURCES, agent, load_json, make_item, save_json
+from core import DATA, EXPORTS, SOURCES, agent, load_json, make_item, save_json, secure
 
 UA = "Otium/3.7 (desktop app)"
 SECRETS = DATA / "secrets"
@@ -79,7 +78,7 @@ class _Https(urllib.request.HTTPSHandler):
         return self.do_open(_Line, req, context=SECURE)
 
 
-SECURE = ssl.create_default_context()
+SECURE = secure()
 urllib.request.install_opener(urllib.request.build_opener(_Https))
 
 

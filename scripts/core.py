@@ -27,6 +27,8 @@ import json
 import os
 import re
 import shutil
+import ssl
+import sys
 import tempfile
 import threading
 import time
@@ -155,14 +157,15 @@ BACKUPS = HOME / "backups"
 MENDED = DATA / "mended.json"                           # what was repaired, until the window has said so
 UNSURE = DATA / "cloud" / "mended"                      # online sync must not take what a mended file lacks for something you deleted
 MENDING = threading.RLock()
-WHOLE = {"library.json", "personal.json", "overrides.json", "manual.json", "fun.json", "outbox.json", "config.json"}      # one object each; covers.json is a list
+WHOLE = {"library.json", "personal.json", "overrides.json", "manual.json", "fun.json", "outbox.json", "tiers.json", "config.json"}      # one object each; covers.json is a list
 KEYS = (("steam", "api_key"), ("tmdb", "api_key"))      # the parts of the settings that are locked too
 
 
 def _kept():
     """The files that have copies: name of the copy -> (file, what it is called when the window speaks of it)."""
     out = {"personal": (DATA / "personal.json", "your diary and plans"), "edits": (OVERRIDES, "your ratings and changes"), "added": (MANUAL, "the titles you added"),
-           "covers": (DATA / "covers.json", "the covers you chose"), "fun": (DATA / "fun.json", "your scores in the Lounge"), "sites": (DATA / "outbox.json", "your list for other sites")}
+           "covers": (DATA / "covers.json", "the covers you chose"), "fun": (DATA / "fun.json", "your scores in the Lounge"), "sites": (DATA / "outbox.json", "your list for other sites"),
+           "tiers": (DATA / "tiers.json", "your tier lists")}
     if CONFIG == HOME / "config.json":                  # settings from somewhere else (EH_CONFIG) are only read
         out["settings"] = (CONFIG, "your settings")
     return out
@@ -323,6 +326,27 @@ def keep_copies():
             shutil.copy2(path, target)
         for old in sorted(BACKUPS.glob(f"{name}-[0-9]*.json"))[:-10]:
             old.unlink()
+
+
+_CHECKS: list = []
+
+
+def secure():
+    """Every check there is, against the certificates Windows has. Windows also keeps some that have run out, and one of those in the way makes
+    a good site look bad: with an old one of Let's Encrypt, all of Wikipedia. They prove nothing any more, so they are left out."""
+    if _CHECKS:
+        return _CHECKS[0]
+    _CHECKS.append(all_ := ssl.create_default_context())
+    if sys.platform != "win32":
+        return all_
+    good = [der for der, c in zip(all_.get_ca_certs(binary_form=True), all_.get_ca_certs()) if ssl.cert_time_to_seconds(c["notAfter"]) > time.time()]
+    if not good:
+        return all_
+    out = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    out.verify_flags = all_.verify_flags
+    out.load_verify_locations(cadata=b"".join(good))
+    _CHECKS[0] = out
+    return out
 
 
 def save_json(path: Path, obj) -> None:

@@ -229,6 +229,7 @@ public sealed partial class TitleView : UserControl, IScreen
         if (!d.Mine && !music) yield return new("seen", game ? "I played it" : read ? "I read it" : "I've seen it", () => Do(new Ask { Op = "set", Status = "completed" }, "Added as finished. Rate it below if you like."));
         if (d.Videos.Count > 0) yield return new("trailer", "Trailer", () => Theatre.Open(d.Videos, d.Videos[0])); else if (d.Trailer is not null) yield return new("trailer", "Trailer", () => Look.Browse(d.Trailer));
         if (listens is not null) yield return listens;
+        if (d.Kind is not "learning") yield return new("tier", "Add to tier list", () => { if (hero.Buttons.ElementAtOrDefault(deeds.FindIndex(x => x.Role == "tier")) is FrameworkElement at) Tiers.Choose(at, d.Id, d.Key, d.Title, d.Kind); }, Tip: "Your tier lists, with S to F for each");
         if (d.Mine) yield return new("heart", d.Favorite ? "\uEB52" : "\uEB51", () => Do(new Ask { Op = "set", Favorite = !d.Favorite }, d.Favorite ? "No longer a favourite" : "One of your favourites"), Tip: d.Favorite ? "Remove from favourites" : "Add to favourites");
         else if (d.Feedback == "no") yield return new("again", "Suggest it again", async () =>
         {

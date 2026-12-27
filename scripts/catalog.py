@@ -234,7 +234,8 @@ def wiki_ids(qid):
 
 # ------------------------------------------------------------------ browsing: any page of any catalogue
 
-def _screen(kind, genre, sort, decade, page, key, lang=None):
+def _screen(kind, genre, sort, decade, page, key, lang=None, f=None):
+    f = f or {}
     if not key:
         try:
             rows = simkl_chart(kind)
@@ -246,7 +247,7 @@ def _screen(kind, genre, sort, decade, page, key, lang=None):
         if lang:
             have = {v for c in rows for k, v in c["ids"].items() if k == "imdb"}
             rows += [c for c in spoken_in(lang, kind) if c["ids"].get("imdb") not in have]
-        rows = [c for c in rows if (not genre or genre in c["genres"]) and (not decade or decade <= (c["year"] or 0) < decade + 10)]
+        rows = [c for c in rows if (not genre or genre in c["genres"]) and set(f.get("genres") or []) <= set(c["genres"]) and (not decade or decade <= (c["year"] or 0) < decade + 10)]
         rows.sort(key=lambda c: {"best": -(c["score"] or 0) if c["votes"] > 200 else 0, "new": -int((c.get("date") or "0").replace("-", "") or 0)}.get(sort, 0))
         return rows[(page - 1) * 60:page * 60], len(rows) > page * 60
     day, names = ("primary_release_date", W.G_MOVIE) if kind == "movie" else ("first_air_date", W.G_TV)
@@ -263,17 +264,37 @@ def _screen(kind, genre, sort, decade, page, key, lang=None):
         q.update({f"{day}.gte": f"{decade}-01-01", f"{day}.lte": min(f"{decade + 9}-12-31", date.today().isoformat())})
     elif sort == "new":
         q[f"{day}.lte"] = date.today().isoformat()
+    if len(f.get("genres") or []) > 1:           # all of them: TMDB takes either "all" or "any" in one question, so each one goes in by its first number
+        q["with_genres"] = ",".join(str(i) for g in f["genres"] for i in [i for i, n in names.items() if g in W.canon([n])][:1])
+    if f.get("from"):
+        q[f"{day}.gte"] = f"{f['from']}-01-01"
+    if f.get("to"):
+        q[f"{day}.lte"] = min(f"{f['to']}-12-31", date.today().isoformat())
+    if f.get("score"):
+        q["vote_average__gte"] = max(f["score"], q.get("vote_average__gte") or 0)
+    if f.get("long"):
+        q.update({k: v for k, v in zip(("with_runtime__gte", "with_runtime__lte"), f["long"].split("-")) if v and v != "0"})
+        q.setdefault("with_runtime__gte", 40)
     parts = W._pmap(lambda p: W.tmdb_get(f"discover/{kind}", key, page=p, **q), [page * 3 - 2, page * 3 - 1, page * 3], 3)
     return [c for d in parts for c in (W.tmdb_card(r, kind) for r in d.get("results") or [])], any((d.get("total_pages") or 0) > page * 3 for d in parts)
 
 
-def _anilist(kind, genre, sort, decade, page):
-    q = "query($p:Int,$g:String,$s:[MediaSort],$a:FuzzyDateInt,$b:FuzzyDateInt){Page(page:$p,perPage:50){pageInfo{hasNextPage}media(type:%s,isAdult:false,genre:$g,sort:$s,startDate_greater:$a,startDate_lesser:$b){%s}}}" % ("MANGA" if kind == "manga" else "ANIME", W.AL_F)
+def _anilist(kind, genre, sort, decade, page, f=None):
+    f = f or {}
+    q = "query($p:Int,$g:String,$s:[MediaSort],$a:FuzzyDateInt,$b:FuzzyDateInt,$n:Int,$o:[MediaFormat]){Page(page:$p,perPage:50){pageInfo{hasNextPage}media(type:%s,isAdult:false,genre:$g,sort:$s,startDate_greater:$a,startDate_lesser:$b,averageScore_greater:$n,format_in:$o){%s}}}" % ("MANGA" if kind == "manga" else "ANIME", W.AL_F)
     v = {"p": page, "s": [{"popular": "POPULARITY_DESC", "best": "SCORE_DESC", "new": "START_DATE_DESC"}[sort]], "b": (decade + 10) * 10000 if decade else int(date.today().strftime("%Y%m%d"))}
     if genre:
         v["g"] = genre
     if decade:
         v["a"] = decade * 10000
+    if f.get("from"):
+        v["a"] = f["from"] * 10000
+    if f.get("to"):
+        v["b"] = min(v["b"], (f["to"] + 1) * 10000)
+    if f.get("score"):
+        v["n"] = f["score"] * 10 - 1
+    if f.get("form"):
+        v["o"] = [f["form"]]
     d = W.al_query(q, v).get("Page") or {}
     return [W.al_card(m) for m in d.get("media") or []], bool((d.get("pageInfo") or {}).get("hasNextPage"))
 
@@ -288,9 +309,9 @@ WANT = {"include_assets": True, "include_release": True, "include_basic_info": T
 PLACE = {"language": "english", "country_code": "US"}
 
 
-def steam_browse(tag=None, sort=10, page=1, size=48):
+def steam_browse(tag=None, sort=10, page=1, size=48, also=()):
     """The whole Steam shop, best sellers first. One request, no key."""
-    q = {"query": {"start": (page - 1) * size, "count": size, "sort": sort, "filters": {"type_filters": {"include_games": True}, "released_only": True, **({"tagids_must_match": [{"tagids": [tag]}]} if tag else {})}}, "context": PLACE, "data_request": WANT}
+    q = {"query": {"start": (page - 1) * size, "count": size, "sort": sort, "filters": {"type_filters": {"include_games": True}, "released_only": True, **({"tagids_must_match": [{"tagids": [t]} for t in (tag, *also)]} if tag else {})}}, "context": PLACE, "data_request": WANT}
     r = W._get(STEAM + "Query/v1/?input_json=" + urllib.parse.quote(json.dumps(q)), timeout=25).get("response") or {}
     return r.get("store_items") or [], ((r.get("metadata") or {}).get("total_matching_records") or 0) > page * size
 
@@ -315,21 +336,26 @@ def played():
     return [c for c in cards if c and c.get("poster") and (c.get("votes") or 0) >= 20000 and (c.get("score") or 0) >= 7]
 
 
-def _steam(genre, sort, page):
+def _steam(genre, sort, page, f=None):
+    f = f or {}
     W.steam_tags()
-    tag = steam_tag(genre) if genre else None
-    if sort == "popular":
-        rows, more = steam_browse(tag, 10, page)
+    tag, also = steam_tag(genre) if genre else None, [t for t in map(steam_tag, (f.get("genres") or [])[1:]) if t]
+    if sort == "popular":                        # years and scores are looked up on the cards, so more of them are fetched
+        rows, more = steam_browse(tag, 10, page, 200 if f.get("from") or f.get("to") or f.get("score") else 48, also)
     else:
-        ids, more = steam_ids(page, sort_by="Reviews_DESC" if sort == "best" else "Released_DESC", **({"tags": tag} if tag else {}))
+        ids, more = steam_ids(page, sort_by="Reviews_DESC" if sort == "best" else "Released_DESC", **({"tags": ",".join(map(str, (tag, *also)))} if tag else {}))
         by = {x["appid"]: x for x in W.steam_items(ids)}
         rows = [by[i] for i in ids if i in by]
     return [W.steam_card(x) for x in rows if x.get("name")], more
 
 
-def _books(genre, sort, decade, page):
-    subs = [s for s, g in W.SUBJECTS.items() if g == genre] or (["fiction"] if not genre else [genre.lower()])
-    q = "(" + " OR ".join(f"subject:{s}" for s in subs[:3]) + ") AND ratings_count:[8 TO *]" + (f" AND first_publish_year:[{decade} TO {decade + 9}]" if decade else "")
+def _books(genre, sort, decade, page, f=None):
+    f = f or {}
+
+    def about(g):
+        subs = [s for s, x in W.SUBJECTS.items() if x == g] or (["fiction"] if not g else [g.lower()])
+        return "(" + " OR ".join(f"subject:{s}" for s in subs[:3]) + ")"
+    q = " AND ".join(map(about, f.get("genres") or [genre])) + " AND ratings_count:[8 TO *]" + (f" AND first_publish_year:[{f.get('from') or '*'} TO {f.get('to') or '*'}]" if f.get("from") or f.get("to") else "") + (f" AND ratings_average:[{f['score'] / 2:g} TO *]" if f.get("score") else "") + (f" AND first_publish_year:[{decade} TO {decade + 9}]" if decade else "")
     try:
         d = W._get("https://openlibrary.org/search.json?" + _q(q=q, sort={"popular": "readinglog", "best": "rating", "new": "new"}[sort], limit=48, page=page, fields=W.OL_F), timeout=20, retries=0)
         return [W.ol_card(x, genre) for x in d.get("docs") or []], (d.get("numFound") or 0) > page * 48
@@ -376,13 +402,14 @@ PAGES: dict = {}                                          # pages of a catalogue
 FRESH = 20 * 60
 
 
-def browse(kind, genre=None, sort="popular", decade=None, page=1, key=None, lang=None):
+def browse(kind, genre=None, sort="popular", decade=None, page=1, key=None, lang=None, f=None):
+    """`f`: what else a tier list is filled by: genres (all of them), from, to, score, long, form."""
     sort, lang = sort if sort in SORTS or sort == "known" and key and kind in ("movie", "tv") else "popular", lang if lang in TONGUES and kind in ("movie", "tv") else None
-    ask = kind, genre, sort, decade, page, bool(key), lang
+    ask = kind, genre, sort, decade, page, bool(key), lang, json.dumps(f or {}, sort_keys=True)
     if (old := PAGES.get(ask)) and time.monotonic() - old[0] < FRESH:
         return [dict(c) for c in old[1]], old[2]
-    got, more = {"movie": lambda: _screen(kind, genre, sort, decade, page, key, lang), "tv": lambda: _screen(kind, genre, sort, decade, page, key, lang), "anime": lambda: _anilist(kind, genre, sort, decade, page),
-                 "manga": lambda: _anilist(kind, genre, sort, decade, page), "game": lambda: _steam(genre, sort, page), "book": lambda: _books(genre, sort, decade, page), "music": lambda: _music(genre, page)}[kind]()
+    got, more = {"movie": lambda: _screen(kind, genre, sort, decade, page, key, lang, f), "tv": lambda: _screen(kind, genre, sort, decade, page, key, lang, f), "anime": lambda: _anilist(kind, genre, sort, decade, page, f),
+                 "manga": lambda: _anilist(kind, genre, sort, decade, page, f), "game": lambda: _steam(genre, sort, page, f), "book": lambda: _books(genre, sort, decade, page, f), "music": lambda: _music(genre, page)}[kind]()
     got = [c for c in got if c and c.get("poster")]
     if got:
         PAGES.pop(ask, None)
