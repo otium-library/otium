@@ -116,6 +116,12 @@ public sealed partial class Look : ResourceDictionary
                 if (l != "") Item(One(l, () => _ = Quick(t, new Ask { Op = "set", Status = v }, $"{t.Title}: {l.ToLower()}")));
             var rate = new MenuFlyoutSubItem { Text = "Rate it" }; for (var n = 10; n > 0; n--) { var v = n; rate.Items.Add(One(n.ToString(), () => _ = Quick(t, new Ask { Op = "set", Rating = v }, $"You gave {t.Title} {v}"))); } Item(rate);
         }
+        if (t.Seat is { } place)
+        {
+            var to = new MenuFlyoutSubItem { Text = "Move to tier" }; foreach (var (name, _) in Tiers.All.Append((Tiers.Loose, Tiers.Grey))) { var i = One(name == Tiers.Loose ? "Unranked" : name, () => place(name)); if (name == t.Tier) { i.Icon = new FontIcon { Glyph = "\uE73E" }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(i, i.Text + ", where it is now"); } to.Items.Add(i); }
+            Item(to); Item(One("Take it out of this list", () => place("")));
+        }
+        Item(One("Add to tier list", () => Tiers.Choose(t.Holder as FrameworkElement ?? (FrameworkElement)MainWindow.Now.Content, t.Id, t.Key, t.Title, t.Kind)));
         Item(new MenuFlyoutSeparator()); Item(One("Choose a cover", () => MainWindow.Now.Wear(t)));
         if (t.Mine && t.Id is { } mine && Public.Shown && t.Kind is not "music") { var first = Public.IsFirst(mine); Item(One(first ? "Not first on my profile" : "Put first on my profile", () => _ = Public.First(mine, t.Title, !first))); }
         if (t.Mine && t.Id is { } own && Public.Shown) { var off = Public.IsApart(own); Item(One(off ? "Show on my profile" : "Keep off my profile", () => _ = Public.Apart(own, t.Title, !off))); }
@@ -146,7 +152,7 @@ public sealed partial class Look : ResourceDictionary
     }
     public static void Gone(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs e)
     {
-        if (At(e.Element) is { } t && ReferenceEquals(t.Holder, e.Element)) { t.Holder = null; t.Picture = null; t.Chosen = false; }
+        if (At(e.Element) is { } t && ReferenceEquals(t.Holder, e.Element)) { t.Holder = null; t.Picture = null; t.Chosen = false; t.Plain(); }
         ((FrameworkElement)e.Element).DataContext = null;
         if (Cover(e.Element) is { } cover) foreach (var b in cover.Children.OfType<Button>().ToList()) cover.Children.Remove(b);
     }

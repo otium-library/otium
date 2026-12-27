@@ -61,17 +61,21 @@ public sealed partial class Tile : INotifyPropertyChanged
     public string? Full { get; set; }                   // the picture in its own size, for keeping
     public string? Tube { get; set; }
     public string? Stream { get; set; }
+    public string? Tier { get; set; }                   // the row it has in the tier list on the screen
+    public string? Ref { get; set; }                    // what that list calls it
     public string? Saga { get; set; }                   // on the first evening: what all parts of one story share
 
+    [JsonIgnore] public Action<string>? Seat;          // on a tier list: moves it to a row, or with "" out of the list
     [JsonIgnore] public Action<Tile>? Do;               // what choosing it does, when that is not "open its page"
     [JsonIgnore] public bool Shown;                     // it has made its entrance
     [JsonIgnore] public string Shape = "tall";
     [JsonIgnore] public string? AddedUid;
     public static double Scale = 1;                     // small, medium or large covers, as chosen in Settings
-    static double Sized(string s, double v) => s is "wide" or "video" or "square" or "tall" or "rank" ? Math.Round(v * Scale) : v;
-    public static double Broad(string s) => Sized(s, s switch { "wide" or "video" => 288, "chip" => 208, "round" => 124, "shot" => 320, "thumb" => 96, "episode" => 248, "badge" => 84, _ => 156 });
-    public static double Tall(string s) => Sized(s, s switch { "wide" or "video" => 162, "square" or "plate" => 156, "chip" => 92, "round" => 124, "shot" => 180, "thumb" => 54, "episode" => 140, "badge" => 84, _ => 234 });
-    public static bool Bare(string s) => s is "chip" or "shot" or "thumb" or "sheet" or "plate";
+    static double Sized(string s, double v) => s is "wide" or "video" or "square" or "tall" or "rank" or "tier" ? Math.Round(v * Scale) : v;
+    public static double Broad(string s) => Sized(s, s switch { "wide" or "video" => 288, "chip" => 208, "round" => 124, "shot" => 320, "thumb" => 96, "episode" => 248, "badge" => 84, "tier" => 96, _ => 156 });
+    public static double Tall(string s) => Sized(s, s switch { "wide" or "video" => 162, "square" or "plate" => 156, "chip" => 92, "round" => 124, "shot" => 180, "thumb" => 54, "episode" => 140, "badge" => 84, "tier" => 144, _ => 234 });
+    public static bool Bare(string s) => s is "chip" or "shot" or "thumb" or "sheet" or "plate" or "tier";
+    bool Ranked => Shape is "tier";       // on the tier list a cover stands alone
     static double Aside => Math.Round(66 * Scale);      // the room for the number beside a cover
     [JsonIgnore] public double W => Broad(Shape) + (IsRank ? Aside : 0);
     [JsonIgnore] public double RankSize => 210 * Scale;
@@ -102,7 +106,7 @@ public sealed partial class Tile : INotifyPropertyChanged
     void Loosen(bool on) { if (on == Loose) return; Loose = on; foreach (var n in (string[])[nameof(Loose), nameof(Fit), nameof(Sit), nameof(Inset), nameof(SignShown), nameof(DrawnLines), nameof(Worn), nameof(Paint)]) Changed(n); }
     [JsonIgnore] public string Letter => Title.FirstOrDefault(char.IsLetterOrDigit) is var c && c != 0 ? char.ToUpper(c).ToString() : "";
     [JsonIgnore] public double LetterSize => H * 1.05;
-    [JsonIgnore] public double DrawnSize => Math.Round((Title.Split(' ').Max(w => w.Length) > 11 ? 21 : Title.Length > 34 ? 23 : 27) * (IsRank || Shape is "tall" or "square" ? Scale : 1));
+    [JsonIgnore] public double DrawnSize => Math.Round((Title.Split(' ').Max(w => w.Length) > 11 ? 21 : Title.Length > 34 ? 23 : 27) * (Ranked ? 0.66 * Scale : IsRank || Shape is "tall" or "square" ? Scale : 1));
     [JsonIgnore] public string Sign => Kind switch { "game" => "\uE7FC", "music" => "\uE8D6", "album" => "\uE93C", "book" or "manga" => "\uE82D", "tv" => "\uE7F4", "learning" => "\uE774", _ => "\uE8B2" };
     /// A drawn cover is pale on a light page and deep on a dark one. A logo keeps the dark behind it: most are made in white.
     [JsonIgnore] public ElementTheme Worn => Prefs.Light && !(Loose && Logotype) ? ElementTheme.Light : ElementTheme.Dark;
@@ -122,7 +126,9 @@ public sealed partial class Tile : INotifyPropertyChanged
             return new LinearGradientBrush { StartPoint = new(0.1, 0), EndPoint = new(0.7, 1), GradientStops = { new() { Color = pale ? At(212, 34) : At(46, 62), Offset = 0 }, new() { Color = pale ? At(188, 42) : At(18, 22), Offset = 1 } } };
         }
     }
-    public void Draw() { if (Drawn || Bare(Shape) || Shape is "round" or "episode" or "badge" or "video" or "chip") return; Loosen(false); Drawn = true; Changed(nameof(Drawn)); }
+    public void Draw() { if (Drawn || Bare(Shape) && !Ranked || Shape is "round" or "episode" or "badge" or "video" or "chip") return; Loosen(false); Drawn = true; Changed(nameof(Drawn)); }
+    /// Before its element goes back: every page takes from the same store of elements, and Windows closes the app when another page has to take a drawing off.
+    public void Plain() { if (Drawn) { Drawn = false; Changed(nameof(Drawn)); } }
     public void Lay(BitmapImage pic)
     {
         async void Opened(object o, RoutedEventArgs e)
@@ -132,25 +138,25 @@ public sealed partial class Tile : INotifyPropertyChanged
             if (!Drawn) { Drawn = true; Changed(nameof(Drawn)); }
             if (pic.UriSource is { IsFile: true } file) { tone = await Art.Tint(file.LocalPath); Changed(nameof(Paint)); }
         }
-        if (Shape is "tall" or "rank") pic.ImageOpened += Opened;
-        Picture = pic; Loosen(false); if (Drawn) { Drawn = false; Changed(nameof(Drawn)); }
+        if (Shape is "tall" or "rank" or "tier") pic.ImageOpened += Opened;
+        Picture = pic; Loosen(false); Plain();
     }
     [JsonIgnore] public bool IsTitle => Do is null && More is null && Link is null && (Key ?? Id) is not null && Kind is ("movie" or "tv" or "anime" or "game" or "manga" or "book" or "music");
     [JsonIgnore] public bool CanAdd => Key is not null && !Mine && !loved && IsTitle;
     bool loved;
     [JsonIgnore] public bool Loved { get => loved; set { loved = value; Changed(nameof(Owned)); } }
-    [JsonIgnore] public Visibility Owned => (Mine || loved) && Shape is not ("chip" or "badge") ? Visibility.Visible : Visibility.Collapsed;
+    [JsonIgnore] public Visibility Owned => (Mine || loved) && Shape is not ("chip" or "badge" or "tier") ? Visibility.Visible : Visibility.Collapsed;
     public void Own(bool on) { Mine = on; Changed(nameof(Owned)); }
     /// The same title with fresh facts. Its picture stays, unless it wears another one now.
     public void Take(Tile t)
     {
         if (ReferenceEquals(t, this)) return;
-        (Id, Key, Mine, Sub, Progress, Next) = (t.Id, t.Key ?? Key, t.Mine, t.Sub, t.Progress, t.Next); (Eyebrow, Meta, Why, Act) = (t.Eyebrow, t.Meta, t.Why, t.Act); if (!Mine) AddedUid = null;
+        (Id, Key, Mine, Sub, Progress, Next) = (t.Id, t.Key ?? Key, t.Mine, t.Sub, t.Progress, t.Next); (Eyebrow, Meta, Why, Act, Tier) = (t.Eyebrow, t.Meta, t.Why, t.Act, t.Tier); if (!Mine) AddedUid = null;
         foreach (var n in (string[])[nameof(Owned), nameof(Line2), nameof(BarWidth), nameof(BarShown)]) Changed(n);
         var was = Cover; (Poster, Wide, Back) = (t.Poster, t.Wide, t.Back); if (Holder is not null && !Art.Same(was, Cover)) Look.Swap(this);
     }
     [JsonIgnore] public double BarWidth => Math.Max(0, Math.Min(1, Progress)) * (CoverW - 16);
-    [JsonIgnore] public Visibility BarShown => Progress > 0 && Shape != "chip" ? Visibility.Visible : Visibility.Collapsed;
+    [JsonIgnore] public Visibility BarShown => Progress > 0 && Shape != "chip" && !Ranked ? Visibility.Visible : Visibility.Collapsed;
     [JsonIgnore] public string? Cover => Shape is "wide" or "chip" or "thumb" or "episode" or "video" ? Wide ?? Back ?? Poster : Poster ?? Wide;
 
     [JsonIgnore] public object? Holder;                 // the element drawing this tile now
@@ -165,7 +171,7 @@ public sealed partial class Tile : INotifyPropertyChanged
 
 public sealed class Count { public string Label { get; set; } = ""; public int N { get; set; } public string More { get; set; } = ""; }
 public sealed class Choice { public string Value { get; set; } = ""; public string Label { get; set; } = ""; public bool On { get; set; } public string Url { get; set; } = ""; public string Text { get; set; } = ""; }
-public sealed class Group { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Value { get; set; } = ""; public List<Choice> Options { get; set; } = []; }
+public sealed class Group { public string Key { get; set; } = ""; public string Title { get; set; } = ""; public string Value { get; set; } = ""; public string How { get; set; } = ""; public List<Choice> Options { get; set; } = []; }
 
 public sealed class Section { public List<Tile> Features { get; set; } = []; public List<Count> Counts { get; set; } = []; public List<Row> Rows { get; set; } = []; public bool Building { get; set; } public string? Gifts { get; set; } public string? Error { get; set; } }
 /// What a game has said lately, and whether you follow it.
@@ -225,6 +231,15 @@ public sealed class TitleData
         var one = Unit == "chapters" ? "Chapter" : "Episode"; Sub = Unit is null || Status is not ("in_progress" or "planned" or "paused") ? null : Total > 0 && Done >= Total ? "Up to date" : Total > 0 ? $"{one} {Done + 1} of {Total}" : $"{one} {Done + 1}";
     }
 }
+/// Your tier lists. `Row`: where the title that was asked about stands in this one.
+public sealed class TierList { public string Id { get; set; } = ""; public string Name { get; set; } = ""; public int Count { get; set; } public int Left { get; set; } public string Row { get; set; } = ""; public List<Tile> Tiles { get; set; } = []; }
+public sealed class TierLists { public List<TierList> Lists { get; set; } = []; public string? Error { get; set; } }
+public sealed class TierPage { public string Id { get; set; } = ""; public string Name { get; set; } = ""; public int Count { get; set; } public int Left { get; set; } public List<Row> Rows { get; set; } = []; public string? Error { get; set; } }
+/// What can be put into a list, and what its name lets one guess.
+public sealed class TierHint { public string Q { get; set; } = ""; public string Kind { get; set; } = ""; }
+public sealed class TierFill { public string Name { get; set; } = ""; public int Count { get; set; } public int Left { get; set; } public int Page { get; set; } public bool Narrow { get; set; } public TierHint? Hint { get; set; } public List<Choice> Kinds { get; set; } = []; public List<Group> Groups { get; set; } = []; public List<Row> Rows { get; set; } = []; public bool More { get; set; } public bool Next { get; set; } public string? Error { get; set; } }
+/// Who may be meant by a few letters.
+public sealed class TierWho { public List<Choice> People { get; set; } = []; public string? Error { get; set; } }
 /// What a title could wear, by source, and what it wears now.
 public sealed class CoverData
 {
@@ -333,10 +348,10 @@ public sealed class Ask
     public bool? Favorite { get; set; } public string? Notes { get; set; } public string? Service { get; set; } public string? Value { get; set; } public string? Path { get; set; } public bool? On { get; set; }
     public string? Name { get; set; } public List<string>? Kinds { get; set; } public List<string>? Keys { get; set; } public bool? Welcomed { get; set; } public string? Kind { get; set; } public int? N { get; set; }
     public string? Bio { get; set; } public string? Pic { get; set; } public string? Banner { get; set; } public string? Theme { get; set; } public string? Accent { get; set; } public string? Page { get; set; } public string? Covers { get; set; } public string? Motion { get; set; }
-    public string? Links { get; set; } public string? Start { get; set; } public bool? Turn { get; set; } public bool? Spoilers { get; set; } public List<string>? Rows { get; set; } public List<string>? Off { get; set; } public bool? Fun { get; set; } public string? Game { get; set; }
+    public string? Links { get; set; } public string? Start { get; set; } public bool? Turn { get; set; } public bool? Spoilers { get; set; } public List<string>? Rows { get; set; } public List<string>? Off { get; set; } public string? Tier { get; set; } public string? List { get; set; } public string? Ref { get; set; } public bool? Fun { get; set; } public string? Game { get; set; }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)),
- JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
+ JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(TierLists)), JsonSerializable(typeof(TierPage)), JsonSerializable(typeof(TierFill)), JsonSerializable(typeof(TierWho)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
 public sealed partial class Wire : JsonSerializerContext { }

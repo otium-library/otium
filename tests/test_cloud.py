@@ -23,6 +23,7 @@ import covers  # noqa: E402
 import fun  # noqa: E402
 import me  # noqa: E402
 import prefs  # noqa: E402
+import tiers  # noqa: E402
 
 FACE, JPG = "face-1700000000000.jpg", b"\xff\xd8\xff" + b"x" * 40
 
@@ -160,6 +161,36 @@ class Cloud(Clean):
         self.on("one")
         self.sync()
         self.assertEqual((D.item(ref)["notes"], D.item(ref)["my_rating"], bool(D.item(other))), ("from two", 7, True))
+
+    def test_a_tier_list_can_be_filled_on_two_pcs(self):
+        def put(tier, title, **more):
+            card = {"key": "tmdb-movie-" + title, "medium": "movie", "title": title, "year": 2001}
+            return tiers.act({"op": "put", "list": lid, "key": card["key"], "tier": tier, **more}, D.library(), lambda key: card)
+
+        def rows():
+            return {r["title"]: [t["title"] for t in r["tiles"]] for r in tiers.page({"list": lid}, D.library()).get("rows", []) if r["tiles"]}
+        lid = tiers.act({"op": "new", "name": "Nolan"}, D.library(), None)["id"]
+        put("S", "One")
+        put("A", "Two")
+        self.sync()
+        self.on("two")
+        self.assertTrue(self.sync())
+        self.assertEqual(rows(), {"S": ["One"], "A": ["Two"]})
+        put("B", "Three")
+        put("", "Two")
+        self.on("one")
+        put("F", "Four")
+        self.sync()
+        self.on("two")
+        self.sync()
+        self.on("one")
+        self.sync()
+        self.assertEqual(rows(), {"S": ["One"], "B": ["Three"], "F": ["Four"]})
+        tiers.act({"op": "drop", "list": lid}, D.library(), None)
+        self.sync()
+        self.on("two")
+        self.sync()
+        self.assertEqual(tiers.load(), {}, "a deleted list is gone everywhere")
 
     def test_what_you_take_out_stays_out_everywhere(self):
         ref = self.film()

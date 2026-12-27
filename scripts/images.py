@@ -8,7 +8,6 @@ import hashlib
 import http.client
 import json
 import re
-import ssl
 import threading
 import time
 import urllib.error
@@ -18,7 +17,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from core import DATA, agent
+from core import DATA, agent, secure
 
 DIR = DATA / "cache" / "img"
 HOSTS = ("steamstatic.com", "store-images.s-microsoft.com", "scdn.co", "spotifycdn.com", "simkl.in", "anilist.co", "myanimelist.net", "image.tmdb.org", "wikimedia.org", "wikipedia.org", "akamaihd.net", "steampowered.com",
@@ -31,7 +30,7 @@ LOCKS: dict = {}
 IDLE: dict = {}                       # host -> connections that are open and free
 MOVED: dict = {}                      # a host that always sends you to another one: go there at once
 POOL = threading.Lock()
-SECURE = ssl.create_default_context()
+SECURE = secure()
 FRONT = {"at": 0.0}                   # when somebody last waited for a picture
 SMALLER = [(re.compile(a), b) for a, b in (
     (r"(anilistcdn/.*?/cover)/large/", r"\1/medium/"), (r"(dzcdn\.net/.*)/(?:1000x1000|500x500)-", r"\1/264x264-"), (r"(i\.scdn\.co/image/ab67616d0000)b273", r"\g<1>1e02"),

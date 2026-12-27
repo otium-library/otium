@@ -36,6 +36,7 @@ import fun
 import me
 import outbox
 import prefs
+import tiers
 from core import CONFIG, DATA, MANUAL, OVERRIDES, SOURCES, UNSURE, VERSION, build_library, load_config, load_json, load_side, make_item, patient, save_json, stable_id
 
 OWN = load_side(Path(__file__).with_name("google-app.json"), {}) or {}          # Otium's registration at Google. Never in the public code (Google's rule): native/google_app.py puts it here, the installer brings it along.
@@ -315,6 +316,10 @@ def flat():
     for site, names in outbox._load()["done"].items():
         for n, v in names.items():
             put_(v, _ms(v.get("at")) if isinstance(v, dict) else 0, "x", site, n)
+    for lid, one in tiers.load().items():                       # a list, and every title in it by itself: two PCs can fill the same one
+        put_({k: v for k, v in one.items() if k != "in"}, _ms(one.get("at")), "n", lid)
+        for ref, e in one["in"].items():
+            put_(e, _ms(e.get("at")), "r", lid, ref)
     cfg = load_config()
     for k, v in ((cfg.get("look") or {}).items() if isinstance(cfg.get("look"), dict) else ()):
         put_(v, 0, "l", k)
@@ -442,6 +447,13 @@ def write(entries, now):
             site, _, n = k.partition("\t")
             d["done"].setdefault(site, {})[n] = v
         _keep(outbox.FILE, d, outbox._load())
+    if diff & {"n", "r"}:
+        lists = {lid: {**v, "in": {}} for lid, v in of("n", dict).items() if isinstance(v.get("name"), str)}
+        for k, e in of("r", dict).items():
+            lid, _, ref = k.partition("\t")
+            if lid in lists and tiers.whole(e):
+                lists[lid]["in"][ref] = e
+        _keep(tiers.FILE, {"lists": lists}, {"lists": tiers.load()})
     if diff & {"l", "w", "t"}:
         cfg = load_json(CONFIG, {}) or {}
         prefs.set_look(parts.get("l") or {})(cfg)               # these take only values they know
@@ -595,7 +607,7 @@ def after_mending():
 def _mine():
     """Every file a click can change, so a round is only made when one did."""
     out = []
-    for p in (OVERRIDES, MANUAL, me.FILE, covers.FILE, fun.FILE, outbox.FILE, CONFIG, *sorted(SOURCES.glob("*.json"))):
+    for p in (OVERRIDES, MANUAL, me.FILE, covers.FILE, fun.FILE, outbox.FILE, tiers.FILE, CONFIG, *sorted(SOURCES.glob("*.json"))):
         try:
             out.append((p.name, p.stat().st_mtime_ns))
         except OSError:
@@ -628,7 +640,7 @@ def round_():
                 p.unlink(missing_ok=True)
         with actions.LOCK, me.LOCK, outbox.LOCK, accounts.LOCK:
             covers._book()
-            with covers.LOCK, fun.LOCK:
+            with covers.LOCK, fun.LOCK, tiers.LOCK:
                 _give_uids()
                 now, entries = flat(), dict(st["entries"])
                 if UNSURE.exists():

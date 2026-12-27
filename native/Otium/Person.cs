@@ -63,7 +63,7 @@ public sealed partial class ProfileHead : UserControl
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { name, bio, line } }; Grid.SetColumn(text, 1); Grid.SetColumn(Doors, 2); words.Children.Add(face); words.Children.Add(text); words.Children.Add(Doors);
         words.Margin = card ? new(24, 24, 24, 22) : new(56, 84, 56, 0); if (card) { root.CornerRadius = new(16); root.Height = 236; root.Background = Look.Ink(0x12); }
         root.Children.Add(back); root.Children.Add(veil); root.Children.Add(shade = new Border { Background = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1), GradientStops = { top, under, middle, low, end } } }); root.Children.Add(words); Content = root;
-        SizeChanged += (_, e) => { root.Clip = card ? null : new RectangleGeometry { Rect = new(0, 0, e.NewSize.Width, e.NewSize.Height) }; if (!card) Fold(e.NewSize.Width < 1000); };
+        SizeChanged += (_, e) => { root.Clip = card ? null : new RectangleGeometry { Rect = new(0, 0, e.NewSize.Width, e.NewSize.Height) }; if (!card) Fold(e.NewSize.Width < 1240); };
     }
     /// In a small window the buttons go under the name, so that the name stays whole.
     void Fold(bool under) { Grid.SetRow(Doors, under ? 1 : 0); Grid.SetColumn(Doors, under ? 0 : 2); Grid.SetColumnSpan(Doors, under ? 3 : 1); Doors.Margin = under ? new(0, 20, 0, 0) : new(0, 0, 0, 6); }
