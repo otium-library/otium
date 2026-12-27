@@ -29,6 +29,7 @@ FILE = DATA / "fun.json"
 LOCK = threading.Lock()
 REEL = 30                       # covers on the reel, the picked one near its end
 STOP = 25                       # where the reel stops
+SWAY = 6                        # with few titles it stops up to so many places earlier, less one
 FROM = ("plan", "new", "again")
 ROUNDS = 10
 SCREEN = ("movie", "tv", "anime", "game")          # what has scenes to guess from
@@ -159,6 +160,17 @@ def _nothing(source, kind, mood, genre=""):
     return "Suggestions are still being gathered. Try again in a minute."
 
 
+def _only(source, chosen, lib, kinds):
+    """What is said about a draw of one title."""
+    fits_ = " that fits what you chose" if chosen else ""
+    if source == "new":
+        return f"This is the only suggestion{fits_ or ' right now'}"
+    if source == "again":
+        return f"This is the only title worth another time{fits_}"
+    waiting = not chosen and sum(i["status"] == "planned" for i in _items(lib, kinds)) > 1          # the others are not out yet
+    return f"This is the only title on your plan{fits_ or (' that is out already' if waiting else '')}"
+
+
 def spin(q, lib, cards, on, radar=None, listing=None):
     """One draw: the covers that fly past, and the one it stops at."""
     source, mood = q.get("from") if q.get("from") in FROM else "plan", q.get("mood") if q.get("mood") in MOODS else ""
@@ -179,15 +191,22 @@ def spin(q, lib, cards, on, radar=None, listing=None):
     others, tile = [p for p in _fair(pool, REEL) if p[0] != pick[0]], pick[3]()
     if tile.get("why", "").startswith("You gave it"):                # said once, not twice
         tile["meta"] = S._line(*(part for part in tile["meta"].split("  ·  ") if not part.startswith("You gave it")))
-    return {**_reel([p[3]() for p in others], tile, len(pool), "square" if kind == "music" else "tall"), "genres": genres}
+    only = _only(source, kind or genre or mood, lib, kinds) if len(pool) == 1 else None
+    return {**_reel([p[3]() for p in others], tile, len(pool), "square" if kind == "music" else "tall"), "genres": genres, "only": only}
 
 
 def _reel(others, pick, count, shape):
-    """The picked one at its place, the rest around it. With few titles they come round again."""
-    row, bare = [], S.slim(pick)
-    for n in range(REEL):
-        row.append(bare if n == STOP or not others else S.slim(others[n % len(others)]))
-    return {"tiles": row, "at": STOP, "pick": pick, "count": count, "shape": shape}
+    """The picked one at its place, the rest around it. One title stands alone. A few take turns, the picked one like any other: were it
+    missing, or always at the same place, the reel would tell the result before it stops."""
+    bare, rest = S.slim(pick), [S.slim(t) for t in others]
+    if not rest:
+        return {"tiles": [bare], "at": 0, "pick": pick, "count": count, "shape": shape}
+    if count < REEL:
+        ring, at = [bare, *rest], STOP - random.randrange(min(count, SWAY))
+        row = [ring[(n - at) % len(ring)] for n in range(REEL)]
+    else:
+        at, row = STOP, [bare if n == STOP else rest[n % len(rest)] for n in range(REEL)]
+    return {"tiles": row, "at": at, "pick": pick, "count": count, "shape": shape}
 
 
 def _from_list(ask, lib, listing):
@@ -209,7 +228,7 @@ def _from_list(ask, lib, listing):
         except (RuntimeError, ValueError, KeyError, TypeError):
             pass
     rest = [t for t in random.sample(tiles, min(REEL, len(tiles))) if (t.get("id"), t.get("key")) != (pick.get("id"), pick.get("key"))]
-    return _reel(rest, whole, len(tiles), got["shape"])
+    return {**_reel(rest, whole, len(tiles), got["shape"]), "only": f"This is the only title in “{got['title']}”" if len(tiles) == 1 else None}
 
 
 # ------------------------------------------------------------------ this or that

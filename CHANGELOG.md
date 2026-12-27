@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.7.0-beta.5
+- The shuffle no longer tells the result before it stops. When only a few titles are in the draw, all of them take turns on the reel, the winner too.
+- With one title there is nothing to draw, so the Lounge shows it once and says that it is the only one. The button beside it leads on: to "Something new", or back to all genres and moods.
+
 ## 3.7.0-beta.4
 - Fixed: Otium closed when you opened Settings, Appearance a second time. If something in the window goes wrong now, Otium says so and stays open.
 - Your profile online has a new look, in the browser and in the app: a wide banner, your ratings on the covers, the hours in your games, your rarest achievements, how you rate, what you watch most, your best rated of each kind, and your languages.
