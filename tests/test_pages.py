@@ -1,5 +1,6 @@
 """Title pages, episodes, people and updates. Nothing here asks the internet for anything: every site is played by a small stand-in."""
 import hashlib
+import html
 import http.server
 import json
 import os
@@ -424,8 +425,9 @@ class Downloading(unittest.TestCase):
 
         class Site(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                body = json.dumps(outer.feed).encode() if self.path == "/feed" else outer.BYTES
-                self.send_response(200 if outer.feed is not None else 404)
+                body = json.dumps(outer.feed).encode() if self.path == "/feed" else outer.atom.encode() if self.path == "/pages.atom" else outer.BYTES
+                outer.asked.append(self.path)
+                self.send_response(outer.code if self.path == "/feed" else 200) if outer.feed is not None else self.send_response(404)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -435,8 +437,9 @@ class Downloading(unittest.TestCase):
         self.site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
         threading.Thread(target=self.site.serve_forever, daemon=True).start()
         self.at = f"http://127.0.0.1:{self.site.server_port}"
+        self.code, self.atom, self.asked = 200, "", []
         self.feed = [{"tag_name": "v99.0.0", "body": "New things", "assets": [{"name": "Otium-Setup-99.0.0.exe", "size": len(self.BYTES), "digest": "sha256:" + hashlib.sha256(self.BYTES).hexdigest(), "browser_download_url": self.at + "/file"}]}]
-        for name, v in (("FEED", self.at + "/feed"), ("TEST", self.at)):
+        for name, v in (("FEED", self.at + "/feed"), ("PAGES", self.at + "/pages"), ("TEST", self.at)):
             p = mock.patch.object(U, name, v)
             p.start()
             self.addCleanup(p.stop)
@@ -445,6 +448,9 @@ class Downloading(unittest.TestCase):
     def tearDown(self):
         self.site.shutdown()
         self.site.server_close()
+        for f in U.DIR.glob("*") if U.DIR.exists() else []:
+            f.unlink()
+        U.STATE.update(state="idle", version="", notes="", done=0, size=0, problem="", at=0.0)
 
     def test_a_new_version_is_fetched_checked_and_handed_over(self):
         U.check(get=True)
@@ -487,6 +493,41 @@ class Downloading(unittest.TestCase):
         self.assertTrue(asked.called)
         U.check(get=True)
         self.assertEqual(U.STATE["state"], "ready")
+
+    def entry(self, v, sum_=None):
+        text = f"<ul>\n<li>Fixed: it&#39;s <b>new</b>\nin {v}.</li>\n<li>More</li>\n</ul>\n<p>SHA-256: <code>{sum_ or hashlib.sha256(self.BYTES).hexdigest()}</code></p>"
+        return f'<entry><link rel="alternate" href="https://github.com/x/y/releases/tag/v{v}"/><content type="html">{html.escape(text)}</content></entry>'
+
+    def pages(self, *entries):
+        self.code, self.atom = 403, '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">' + "".join(entries) + "</feed>"
+
+    def test_when_github_counts_too_many_questions_its_public_page_is_read(self):
+        self.pages(self.entry("99.1.0-beta.1"), self.entry("99.0.0"), self.entry("98.0.0"))
+        for channel, want in (("stable", "99.0.0"), ("beta", "99.1.0-beta.1")):
+            with mock.patch.object(U, "prefs", lambda c=channel: {"auto": True, "channel": c}):
+                U.check(get=True)
+                self.assertEqual((U.STATE["state"], U.STATE["version"], U.STATE["size"]), ("ready", want, len(self.BYTES)))
+                self.assertEqual(U.page()["notes"].splitlines()[:2], [f"- Fixed: it's new in {want}.", "- More"])
+                self.assertEqual(Path(U.act({"op": "take"}, None)["url"]).read_bytes(), self.BYTES)
+                self.assertEqual(self.asked[-1], f"/pages/download/v{want}/Otium-Setup-{want}.exe")
+
+    def test_the_public_page_is_no_way_around_the_checksum(self):
+        self.pages(self.entry("99.0.0", "0" * 64))
+        U.check(get=True)
+        self.assertEqual((U.STATE["state"], [f.name for f in U.DIR.glob("*")]), ("failed", []))
+        self.pages(self.entry("99.0.0").replace("SHA-256", "Something"))
+        U.check(get=True)
+        self.assertEqual(U.STATE["state"], "failed", "a release without a checksum is left out")
+
+    def test_the_message_says_what_is_wrong(self):
+        self.code = 500
+        U.check(get=True)
+        self.assertIn("not answering", U.STATE["problem"])
+        self.site.shutdown()
+        self.site.server_close()
+        U.check(get=True)
+        self.assertIn("could not be reached", U.STATE["problem"])
+        self.site = mock.Mock()
 
     def test_no_public_release_yet_is_not_a_problem(self):
         self.feed = None

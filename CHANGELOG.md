@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.7.0-beta.6
+- Fixed: "GitHub could not be reached" under Updates although GitHub was fine. It answers only so many questions an hour from one internet address, and everybody in a university, office or mobile network shares one. Otium now finds new versions there too.
+
 ## 3.7.0-beta.5
 - A profile can show everything: a shelf for films, series, anime, games, books, manga and songs, and "See all" opens the whole list, with a search, a sort and filters. In the browser and in the app.
 - A click on a film, a game or anything else on a profile opens that person's version of it: their rating, whether and when they finished it, their hours and episodes, and every achievement they unlocked, with the day. Your own page of it is one button away.

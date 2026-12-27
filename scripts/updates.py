@@ -1,12 +1,16 @@
 """New versions of the app, from its public releases on GitHub.
 
 Stable gets finished versions. Beta also gets the ones marked "pre-release" there. A download is only ever used when its size and its
-SHA-256 are the ones GitHub states for that file, and it is checked again right before it is started. Nothing about you is sent.
+SHA-256 are the ones the release states for that file, and it is checked again right before it is started. Nothing about you is sent.
+
+GitHub answers a list for programs (`FEED`) only 60 times an hour for one internet address, and everybody in one university, office or mobile
+network shares an address. When that is used up, the same is read from its public pages (`PAGES`), which are not counted.
 The copy from the Microsoft Store never looks: the Store updates it.
 """
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -14,6 +18,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -22,6 +27,7 @@ from core import CONFIG, DATA, ROOT, STORE, VERSION, load_config, load_json, sav
 REPO = "otium-library/otium"
 TEST = os.environ.get("OTIUM_FEED")                       # tests bring their own feed
 FEED = TEST or f"https://api.github.com/repos/{REPO}/releases?per_page=20"
+PAGES = TEST or f"https://github.com/{REPO}/releases"
 HOSTS = ("github.com", "githubusercontent.com")
 DIR = DATA / "cache" / "update"
 STUCK = DIR / "problem.txt"                               # why the last installer gave up, in its own words
@@ -79,6 +85,43 @@ def _open(url, timeout=30):
     return urllib.request.build_opener(_Stay).open(urllib.request.Request(url, headers={"User-Agent": "Otium", "Accept": "application/vnd.github+json" if "api.github.com" in url else "*/*"}), timeout=timeout)
 
 
+def _plain(text):
+    """The notes of a release as they are written on the page, back in simple lines."""
+    text = re.sub(r"<li[^>]*>", "- ", re.sub(r"\s*\n\s*", " ", text))
+    text = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</(?:li|p|ul|ol|h\d)>|<br[^>]*>", "\n", text)))
+    return "\n".join(filter(None, map(str.strip, text.splitlines())))
+
+
+def _public():
+    """The releases from the public page, in the shape of the list for programs. Each of our releases names its file and its SHA-256 in the
+    notes; one that does not is left out."""
+    with _open(PAGES + ".atom") as r:
+        root = ET.fromstring(r.read())
+    out, a = [], "{http://www.w3.org/2005/Atom}"
+    for e in root.iter(a + "entry"):
+        tag = next((m[1] for x in e.iter(a + "link") if (m := re.search(r"/releases/tag/(v[\w.-]+)$", x.get("href") or ""))), "")
+        notes, v = _plain(e.findtext(a + "content") or ""), order(tag)
+        sum_ = re.search(r"SHA-256:\s*`?([0-9a-f]{64})\b", notes)
+        if v and sum_:
+            name = f"Otium-Setup-{tag[1:]}.exe"
+            out.append({"tag_name": tag, "prerelease": not v[3], "body": notes, "assets": [{"name": name, "digest": "sha256:" + sum_[1], "browser_download_url": f"{PAGES}/download/{tag}/{name}"}]})
+    if not out:
+        raise ValueError("GitHub's page of releases could not be read. It will be tried again later.")
+    return out
+
+
+def _releases():
+    try:
+        with _open(FEED) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        if e.code == 404:                                 # there is no public release yet
+            return []
+        if e.code not in (403, 429):
+            raise
+    return _public()                                      # too many questions from this address, by whomever
+
+
 def _sum(path: Path):
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -112,13 +155,7 @@ def check(get=False):
         return
     try:
         STATE.update(state="checking", problem="")
-        try:
-            with _open(FEED) as r:
-                found = pick(json.loads(r.read()), prefs()["channel"], VERSION)
-        except urllib.error.HTTPError as e:
-            if e.code != 404:                             # 404: there is no public release yet
-                raise
-            found = None
+        found = pick(_releases(), prefs()["channel"], VERSION)
         STATE["at"] = time.time()
         if not found:
             _sweep()
@@ -135,7 +172,10 @@ def check(get=False):
             return
         _fetch(version, notes, file)
         STATE["state"] = "ready"
-    except (OSError, ValueError, KeyError, TypeError) as e:
+    except urllib.error.HTTPError as e:                   # it was reached, and said no
+        STATE.update(state="failed", at=0.0, problem="GitHub is not answering questions about updates just now. It will be tried again later.")
+        print(f"updates: GitHub answered {e.code}")
+    except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as e:
         STATE.update(state="failed", at=0.0, problem=str(e) if isinstance(e, ValueError) and "JSON" not in type(e).__name__ else "GitHub could not be reached. It will be tried again later.")
     finally:
         LOCK.release()
@@ -152,13 +192,15 @@ def _fetch(version, notes, file):
     part, h = DIR / (file["name"] + ".part"), hashlib.sha256()
     STATE["state"] = "downloading"
     with _open(file["browser_download_url"], timeout=60) as r, part.open("wb") as out:
+        size = file.get("size") or int(r.headers.get("Content-Length") or 0)          # the public page does not state it
+        STATE["size"] = size
         while data := r.read(1 << 17):
             out.write(data)
             h.update(data)
             STATE["done"] += len(data)
-            if STATE["done"] > (file.get("size") or 0):
+            if STATE["done"] > size:
                 break
-    if STATE["done"] != file.get("size") or h.hexdigest() != want[1]:
+    if STATE["done"] != size or h.hexdigest() != want[1]:
         part.unlink(missing_ok=True)
         raise ValueError("the download did not arrive whole, so it was thrown away")
     part.replace(DIR / file["name"])
