@@ -7,6 +7,7 @@ const TABLES = [
     data text not null, face text not null, stamp text not null, down integer not null, made bigint not null, at bigint not null)`,
   "create table if not exists doors (hash text primary key, who text not null, at bigint not null)",
   "create table if not exists reports (id text primary key, who text not null, reason text not null, words text not null, at bigint not null)",
+  "create table if not exists banners (who text primary key, stamp text not null, picture text not null)",
   "create index if not exists doors_who on doors (who)",
   "create index if not exists reports_who on reports (who)",
 ];
@@ -33,6 +34,13 @@ const one = async (...a) => (await sql(...a))[0] || null;
 export const byWho = (who) => one(`select ${LIGHT} from people where who = $1`, [who]);
 export const byHandle = (handle) => one(`select ${LIGHT} from people where handle = $1`, [handle]);
 export const face = async (who) => (await one("select face from people where who = $1", [who]))?.face || "";
+/// The wide picture behind the name, when it is one of their own. A scene from a catalogue is only an address and stands in `data`.
+export const bannerStamp = async (who) => (await one("select stamp from banners where who = $1", [who]))?.stamp || "";
+export const banner = async (who) => (await one("select picture from banners where who = $1", [who]))?.picture || "";
+export async function hang(who, picture, stamp) {
+  if (!picture) await sql("delete from banners where who = $1", [who]);
+  else await sql("insert into banners (who, stamp, picture) values ($1, $2, $3) on conflict (who) do update set stamp = excluded.stamp, picture = excluded.picture", [who, stamp, picture]);
+}
 export const join = (who, code, now) => sql(`insert into people (${COLUMNS.join(", ")}) values (${COLUMNS.map((_, i) => `$${i + 1}`).join(", ")}) on conflict (who) do nothing`,
   COLUMNS.map((c) => ({ ...NEW, who, code, made: now, at: now })[c]));
 
@@ -52,6 +60,7 @@ export async function change(who, what) {
 export async function forget(who, down) {
   await sql("delete from doors where who = $1", [who]);
   await sql("delete from reports where who = $1", [who]);
+  await sql("delete from banners where who = $1", [who]);
   if (down) await change(who, { ...NEW, down: 1 });
   else await sql("delete from people where who = $1", [who]);
 }

@@ -35,5 +35,7 @@ public static class Public
         if (Now is not { Link: { Length: > 0 } link }) return; var p = new DataPackage(); p.SetText(link); Clipboard.SetContent(p); MainWindow.Now.Say("The link is copied. Send it to whom you like.");
     }
     public static bool IsApart(string? id) => id is not null && Now?.Apart.Any(a => a.Key == id) == true;
+    public static bool IsFirst(string? id) => id is not null && Now?.Front.Any(a => a.Key == id) == true;
+    public static async Task First(string id, string title, bool on) { if (await Do(new Ask { Op = "front", Id = id, On = on })) MainWindow.Now.Say(on ? $"{title} is now first among your favourites" : $"{title} is back in its usual place"); }
     public static async Task Apart(string id, string title, bool off) { if (await Do(new Ask { Op = "apart", Id = id, On = off })) MainWindow.Now.Say(off ? $"{title} is not on your profile" : $"{title} can be on your profile again"); }
 }

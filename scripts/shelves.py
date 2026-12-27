@@ -129,6 +129,12 @@ def slim(t, line=None):
     return _clean(out)
 
 
+def scene(items):
+    """A wide picture out of these, another one every day."""
+    wide = [i for i in items if i["medium"] in ("movie", "tv", "anime", "game") and (i.get("extra") or {}).get("backdrop")][:14]
+    return from_item(wide[date.today().toordinal() % len(wide)]).get("back") or "" if wide else ""
+
+
 def ask(**q):
     return urllib.parse.urlencode({k: v for k, v in q.items() if v})
 

@@ -107,7 +107,7 @@ class Online(Clean):
         self.assertEqual(self.dump()["people"][-1]["data"], "{}")                     # signed in is not yet shown
         self.show("asa-test")
         page = self.there()
-        for text in ("Åsa Test", "A line about me", "Loved One", "Gave it 10", "3 of 4", "Rarest: Rare Thing, 1.5% have it", "1,000", "1 December"):
+        for text in ("Åsa Test", "A line about me", "Loved One", "Rated </span>10<", "3 of 4", "Rarest: Rare Thing, 1.5% have it", "1,000", "1 December"):
             self.assertIn(text, page)
 
     def test_what_must_never_leave(self):
@@ -134,6 +134,65 @@ class Online(Clean):
         O.send()
         self.assertIn("Loved One", self.there())
         self.assertRaises(ValueError, O.act, {"op": "apart", "id": "nothing", "on": True}, 1)
+
+    def ref(self, title):
+        return next(i["id"] for i in core.load_json(core.LIBRARY)["items"] if i["title"] == title)
+
+    def test_what_you_put_first(self):
+        self.signin()
+        self.show("first-ones", "all")
+        for title in ("Played One", "Planned One"):
+            O.act({"op": "front", "id": self.ref(title), "on": True}, 1)
+        O.send()
+        loved = lambda: [t["title"] for t in X._get("profile:first-ones")["loved"]]
+        self.assertEqual(loved(), ["Planned One", "Played One", "Loved One"])            # rated or not; the last one put first is the first
+        self.assertEqual([a["label"] for a in O.page()["front"]], ["Planned One", "Played One"])
+        O.act({"op": "apart", "id": self.ref("Planned One"), "on": True}, 1)             # kept off is no longer first
+        O.act({"op": "front", "id": self.ref("Played One"), "on": False}, 1)
+        O.send()
+        self.assertEqual((loved(), O.page()["front"]), (["Loved One"], []))
+
+    def test_everything_on_it_in_your_order(self):
+        self.signin()
+        order = ["lately", "rates", "played"]
+        O.act({"op": "set", "name": "all-of-it", "value": "all", "kinds": [k for k, *_ in O.PARTS], "rows": order}, 1)
+        self.assertEqual([p["key"] for p in O.page()["parts"]], order + [k for k, *_ in O.PLACES if k not in order] + ["banner", "face"])
+        d = X.page({"key": "profile:all-of-it"}, core.load_json(core.LIBRARY))
+        self.assertEqual([p.get("title") or (p.get("row") or {}).get("title") for p in d["parts"]], ["Lately", "How Åsa Test rates", "Most played", None, "Loved most", "Rarest achievements", "Achievements by game", "Watches most", "Best rated films", "Wants to get to"])
+        by = {p.get("title") or (p.get("row") or {}).get("title"): p for p in d["parts"]}
+        self.assertEqual((by["How Åsa Test rates"]["hist"][9], by["How Åsa Test rates"]["count"], by["Most played"]["row"]["tiles"][0]["sub"], by["Lately"]["row"]["tiles"][0]["given"]), (1, 1, "1,000 hours", 10))
+        self.assertEqual([(t["title"], t["sub"], t["meta"]) for t in by["Rarest achievements"]["tiles"]], [("Rare Thing", "Played One", "1.5%")])
+        O.act({"op": "set", "kinds": ["lately", "loved"]}, 1)                            # the order stays, and nothing of the ratings map is left
+        self.assertEqual([p["key"] for p in O.page()["parts"]][:3], order)
+        kept = json.loads(self.dump()["people"][-1]["data"])
+        self.assertEqual(set(kept) & {k for k, *_ in O.PARTS}, {"lately", "loved"})
+        self.assertNotIn("score", kept["lately"][0])
+
+    def test_your_own_banner(self):
+        wide = "banner-1700000000002.jpg"
+        (prefs.PICTURES / wide).write_bytes(b"\xff\xd8" + b"\xff\xe1\x00\x0cEXIF-HOME!" + b"\xff\xdb\x00\x04ab" + b"\xff\xda" + b"w" * 900)
+        A._config(prefs.set_who({"banner": wide}))
+        self.signin()
+        self.show("banner-one", "all")                                                    # "banner" was not among them
+        self.assertEqual(self.dump()["banners"], [])
+        with mock.patch.dict(O.USUAL), mock.patch.object(O, "_ask", wraps=O._ask) as ask:
+            self.show("banner-one", "all", ["loved", "banner"])
+            self.show("banner-one", "all", ["banner"])
+            self.assertEqual(["wide" in c.args[2] for c in ask.call_args_list if c.args[0] == "POST"], [True, False])     # it is large, so it goes once
+        d = X.page({"key": "profile:banner-one"}, {"items": []})
+        self.assertTrue(images.allowed(d["art"]))
+        got = images._download(d["art"])[0]
+        self.assertTrue(got.endswith(b"w" * 900))
+        self.assertNotIn(b"EXIF-HOME", got)
+        self.show("banner-one", "all", ["loved"])
+        self.assertEqual((self.dump()["banners"], X.page({"key": "profile:banner-one"}, {"items": []})["art"]), ([], ""))
+
+    def test_a_choice_from_before_the_banner(self):
+        old = {"numbers": True, "loved": True, "face": True}
+        self.assertTrue(O._on(old, "banner"))                                             # a scene, as it always was
+        A._config(prefs.set_who({"banner": "off"}))
+        self.assertFalse(O._on(old, "banner"))
+        self.assertFalse(O._on(old, "rated"))                                             # and nothing new without a yes
 
     def test_a_switch_takes_it_away_there(self):
         self.signin()
@@ -310,12 +369,13 @@ class Online(Clean):
         self.show("in-the-app", "all")
         d = X.page({"key": "profile:in-the-app"}, core.load_json(core.LIBRARY))
         self.assertEqual((d["name"], d["bio"], d["line"], d["own"]), ("Åsa Test", "A line about me", "@in-the-app", True))
-        rows = {r["title"]: r["tiles"] for r in d["rows"]}
-        self.assertEqual(list(rows), ["Game achievements", "Loved most", "Lately"])
-        self.assertEqual((rows["Game achievements"][0]["sub"], rows["Game achievements"][0]["progress"]), ("3 of 4", 0.75))
+        self.assertEqual([p["kind"] for p in d["parts"]], ["numbers", "row", "row", "row"])
+        rows = {p["row"]["title"]: p["row"]["tiles"] for p in d["parts"] if p["kind"] == "row"}
+        self.assertEqual(list(rows), ["Loved most", "Achievements by game", "Lately"])
+        self.assertEqual((rows["Achievements by game"][0]["sub"], rows["Achievements by game"][0]["progress"]), ("3 of 4", 0.75))
         one = rows["Loved most"][0]
-        self.assertEqual((one["title"], one["sub"], one["key"], one["mine"]), ("Loved One", "Gave it 10", "tmdb-movie-1", True))
-        self.assertNotIn("id", X.page({"key": "profile:in-the-app"}, {"items": []})["rows"][1]["tiles"][0])
+        self.assertEqual((one["title"], one["given"], one["key"], one["mine"]), ("Loved One", 10, "tmdb-movie-1", True))
+        self.assertNotIn("id", X.page({"key": "profile:in-the-app"}, {"items": []})["parts"][1]["row"]["tiles"][0])
         self.assertTrue(rows["Lately"][0]["sub"].startswith("Finished 1 December"))
         self.assertTrue(images.allowed(d["pic"]))
         self.assertTrue(images._download(d["pic"])[0].startswith(b"\xff\xd8"))
@@ -340,7 +400,7 @@ class Online(Clean):
         with mock.patch.object(O, "_ask", return_value=odd):
             d = X.page({"key": "profile:odd"}, {"items": []})
         self.assertEqual((d["name"], d["pic"]), ("odd", ""))
-        a, b = d["rows"][0]["tiles"]
+        a, b = d["parts"][0]["row"]["tiles"]
         self.assertEqual((a.get("key"), a["link"], b.get("key"), b.get("link")), (None, "https://www.imdb.com/title/tt1/", None, None))
         for key in ("", "profile:", "profile:a b", "profile:ok-name:short", "tmdb-movie-1"):
             self.assertIn("error", X.page({"key": key}, {"items": []}))

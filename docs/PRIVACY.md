@@ -49,8 +49,8 @@ A profile is a page with what you watch, play, read and hear, at an address you 
 
 **What is kept on the service,** for as long as the profile is on:
 
-- the address you chose, the name and the line about you from your profile in Otium, and your picture, if you show it. Details a camera writes into a photo, such as the place, are taken out before it is sent
-- the parts you switched on, and only those: a few numbers, your game achievements, your favourites with your ratings, what you finished lately with the day, and what you plan. Each part has at most 24 titles
+- the address you chose, the name and the line about you from your profile in Otium, and your picture and your banner, if you show them. Details a camera writes into a photo, such as the place, are taken out before it is sent. A banner of your own is only sent once you switch it on; a scene from one of your favourites stays an address at the site it belongs to
+- the parts you switched on, and only those: a few numbers, your favourites with your ratings, the games you played most with the hours, your game achievements and the rarest among them, how often you give each rating and your average, the genres you watch most, your best rated titles of each kind, what you finished lately with the day, what you plan, and your languages with their points. No part has more than 24 titles of a kind. The order you put them in is kept too
 - when it was last changed, and a scrambled form of the key each of your PCs signs in with
 
 **What is never sent:** your notes, your email address, the names of your accounts on other sites, titles you removed, titles you chose to keep off the profile, titles marked as adult, and games that are private on Steam.

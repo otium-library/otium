@@ -177,8 +177,8 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 - Online sync through a hidden folder in your own Google Drive, which only Otium can open
 
 **A profile to show, if you want one**
-- A page of your own with your achievements, favourites, numbers and what you finished lately. It opens in any browser
-- You choose what is on it, and whether everybody can open it or only people with your link. Off until you switch it on, and deleted with one button
+- A page of your own with your favourites, ratings, playtime, achievements and what you finished lately. It opens in any browser
+- You choose every part of it, their order, the banner and what stands first, and whether everybody can open it or only people with your link. Off until you switch it on, and deleted with one button
 
 **Part of Windows**
 - Links to Steam, Spotify and Epic Games open the app when you have it, and the web page when you do not

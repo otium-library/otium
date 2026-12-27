@@ -276,6 +276,7 @@
             <Border x:Name="Pl" RequestedTheme="Dark" x:Load="{x:Bind IsVideo}" Width="52" Height="52" CornerRadius="26" Background="#B30B0B0E" HorizontalAlignment="Center" VerticalAlignment="Center"><FontIcon Glyph="&#xE768;" FontSize="20" Margin="3,0,0,0"/></Border>
             <Grid RequestedTheme="Dark" Height="4" CornerRadius="2" Background="#99000000" Margin="8" VerticalAlignment="Bottom" Visibility="{x:Bind BarShown, Mode=OneWay}"><Border CornerRadius="2" Background="{ThemeResource Lamp}" HorizontalAlignment="Left" Width="{x:Bind BarWidth, Mode=OneWay}"/></Grid>
             <Border Visibility="{x:Bind Owned, Mode=OneWay}" Width="24" Height="24" CornerRadius="12" Background="White" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"><FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="#0B0B0E"/></Border>
+            <Border Visibility="{x:Bind GivenShown}" MinWidth="32" Height="26" CornerRadius="6" Padding="7,0" Background="{ThemeResource Lamp}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"><TextBlock Text="{x:Bind GivenText}" FontFamily="{StaticResource Poster}" FontSize="17" Foreground="#0B0B0E" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
             <Border CornerRadius="{x:Bind Corner}" BorderBrush="{ThemeResource Ink}" BorderThickness="3" Visibility="{x:Bind Ring, Mode=OneWay}"/>
           </Grid>
         </Grid>

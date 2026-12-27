@@ -108,17 +108,22 @@ public sealed partial class SettingsView : UserControl, IScreen
             Line("Colour of the pages", "A page can take its colour from the big picture on it, or stay plain.", Pills(Prefs.Now.Page, v => Prefs.Set(new Ask { Page = v }), ("picture", "From the picture"), ("dark", "Always plain"))),
             Line("Movement", "Screens that slide, covers that grow and numbers that count up.", Pills(Prefs.Now.Motion, v => Prefs.Set(new Ask { Motion = v }), ("windows", "As in Windows"), ("on", "On"), ("off", "Off"))),
             Line("The big picture moves on by itself", "Every 12 seconds, while you are at the top of a page.", Switch(Prefs.Now.Turn, on => Prefs.Set(new Ask { Turn = on }))));
-        yield return Group("Covers", Line("Size", "Smaller covers show more at once.", Pills(Prefs.Now.Covers, v => { Prefs.Set(new Ask { Covers = v }); Sample(); }, ("small", "Small"), ("medium", "Medium"), ("large", "Large"))), sample);
+        yield return Group("Covers", Line("Size", "Smaller covers show more at once.", Pills(Prefs.Now.Covers, v => { Prefs.Set(new Ask { Covers = v }); Sample(); }, ("small", "Small"), ("medium", "Medium"), ("large", "Large"))), Covers());
         _ = Samples();
     }
-    readonly ItemsRepeater covers = new() { ItemTemplate = Look.TileT, Layout = new StackLayout { Orientation = Orientation.Horizontal, Spacing = 16 } }; readonly Grid sample = new() { Height = 330, Padding = new(0, 20, 0, 0), IsHitTestVisible = false }; List<Tile> some = [];
+    ItemsRepeater? covers; List<Tile> some = [];
+    /// Made anew every time: an element that stood on a page before still belongs to it, even when that page is gone, and putting it on another one closes the app.
+    Grid Covers()
+    {
+        covers = new() { ItemTemplate = Look.TileT, Layout = new StackLayout { Orientation = Orientation.Horizontal, Spacing = 16 } }; covers.ElementPrepared += Look.Ready; covers.ElementClearing += Look.Gone;
+        var s = Look.Across(covers); s.VerticalAlignment = VerticalAlignment.Top; return new() { Height = 330, Padding = new(0, 20, 0, 0), IsHitTestVisible = false, Children = { s } };
+    }
     async Task Samples()
     {
-        if (sample.Children.Count == 0) { var s = Look.Across(covers); s.VerticalAlignment = VerticalAlignment.Top; sample.Children.Add(s); covers.ElementPrepared += Look.Ready; covers.ElementClearing += Look.Gone; }
         if (some.Count == 0) some = [.. ((await Engine.Get("profile", Wire.Default.ProfileData))?.Rows.FirstOrDefault(r => r.Shape == "tall")?.Tiles ?? []).Take(8)];
         if (some.Count == 0) some = [.. ((await Engine.Get("list?kind=movie&src=all", Wire.Default.ListData))?.Tiles ?? []).Take(8)]; Sample();
     }
-    void Sample() { covers.ItemsSource = null; foreach (var t in some) { t.Shape = "tall"; t.Shown = true; } covers.ItemsSource = some.Select(t => new Tile { Id = t.Id, Key = t.Key, Kind = t.Kind, Title = t.Title, Poster = t.Poster, Wide = t.Wide, Sub = t.Sub, Shown = true }).ToList(); }
+    void Sample() { if (covers is null) return; covers.ItemsSource = null; foreach (var t in some) { t.Shape = "tall"; t.Shown = true; } covers.ItemsSource = some.Select(t => new Tile { Id = t.Id, Key = t.Key, Kind = t.Kind, Title = t.Title, Poster = t.Poster, Wide = t.Wide, Sub = t.Sub, Shown = true }).ToList(); }
 
     /* ------------------------------------------------ sections, and the rows of Home */
     IEnumerable<UIElement> Order()
@@ -230,7 +235,7 @@ public sealed partial class SettingsView : UserControl, IScreen
     IEnumerable<UIElement> Shared() { shownAs = ""; _ = Public.Follow(); yield return shared; }
     void Page_()
     {
-        if (open != "public" || Public.Now is not { } d) return; var stamp = $"{d.On}{d.Waiting}{d.Problem}{d.Handle}{d.Mode}{d.Link}{d.Down}{string.Join('|', d.Apart.Select(a => a.Key))}"; if (stamp == shownAs) return; shownAs = stamp;       // a switch is not taken from under your hand
+        if (open != "public" || Public.Now is not { } d) return; var stamp = $"{d.On}{d.Waiting}{d.Problem}{d.Handle}{d.Mode}{d.Link}{d.Down}{string.Join('|', d.Apart.Select(a => a.Key))}/{string.Join('|', d.Front.Select(a => a.Key))}"; if (stamp == shownAs) return; shownAs = stamp;       // a switch is not taken from under your hand
         static StackPanel Row(params UIElement[] all) { var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; foreach (var b in all) p.Children.Add(b); return p; }
         var parts = new StackPanel { Spacing = 40 }; shared.Content = parts; var rules = Look.Button("The rules", "Small", () => Look.Browse("https://" + d.Site.Split('/')[0] + "/rules"));
         if (d.Waiting != "") { parts.Children.Add(Group(null, Line("Google is open in your browser", "Choose your account there. The rest goes by itself.", Row(Look.Button("Open the page again", "Small", () => Look.Browse(d.Waiting)), Look.Button("Cancel", "Small", () => _ = Public.Do(new Ask { Op = "cancel" })))))); return; }
@@ -246,7 +251,7 @@ public sealed partial class SettingsView : UserControl, IScreen
             var box = new TextBox { Text = d.Handle != "" ? d.Handle : d.Suggest, PlaceholderText = "your-name", MaxLength = 24, Width = 220, Style = Look.Of("Field"), IsSpellCheckEnabled = false }; AutomationProperties.SetName(box, "The end of your address");
             async void Save() { var t = box.Text.Trim().ToLowerInvariant(); if (d.Handle == "" || t == d.Handle) return; if (!await Public.Do(new Ask { Op = "set", Name = t })) box.Text = d.Handle; }
             box.LostFocus += (_, _) => Save(); box.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) Save(); };
-            var on = d.Parts.Where(p => p.On).Select(p => p.Key).ToHashSet();
+            var on = d.Parts.Where(p => p.On).Select(p => p.Key).ToHashSet(); string[] top = ["banner", "face"]; var order = d.Parts.Where(p => !top.Contains(p.Key)).Select(p => p.Key).ToList();
             async void Who(string mode)
             {
                 if (mode == d.Mode) return; void Back() { shownAs = ""; Page_(); }
@@ -258,7 +263,16 @@ public sealed partial class SettingsView : UserControl, IScreen
             var main = new List<UIElement> { Line("Its address", d.Site, box), Line("Who can open it", about, Pills(d.Mode, Who, ("off", "Nobody"), ("link", "People with my link"), ("all", "Everybody")), true) };
             if (d.Link != "") main.Add(Line("Your link", d.Link + (d.Problem != "" ? "\n" + d.Problem : d.When != "" ? $"\nBrought up to date {d.When}" : ""), Row(Look.Button("Copy", "Small", Public.Copy), Look.Button("Look at it", "Small", () => MainWindow.Now.Page(new Tile { Kind = "profile", Key = "profile:" + d.Link[(d.Link.LastIndexOf("/u/") + 3)..].Replace('/', ':'), Title = d.Handle, Shape = "round" })))));
             parts.Children.Add(Group(null, [.. main]));
-            parts.Children.Add(Group("What is on it", [.. d.Parts.Select(p => Line(p.Label, p.Text, Switch(p.On, async o => { if (o) on.Add(p.Key); else on.Remove(p.Key); await Public.Do(new Ask { Op = "set", Kinds = [.. on] }); })))]));
+            async void Chosen() => await Public.Do(new Ask { Op = "set", Kinds = [.. on], Rows = order });
+            parts.Children.Add(Group("The top of it", [.. d.Parts.Where(p => top.Contains(p.Key)).Select(p =>
+            {
+                Button b = null!; b = Look.Button("Change", "Small", () => Portrait.Menu(p.Key == "face").ShowAt(b, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft }));
+                var s = Switch(p.On, o => { if (o) on.Add(p.Key); else on.Remove(p.Key); Chosen(); }); AutomationProperties.SetName(b, $"Change, {p.Label}"); AutomationProperties.SetName(s, p.Label); return Line(p.Label, p.Text, Row(b, s));
+            })]));
+            var sorter = new Sorter([.. d.Parts.Where(p => !top.Contains(p.Key)).Select(p => new Sorter.Entry(p.Key, p.Label, p.On, p.Text))]);
+            sorter.Changed += all => { order = [.. all.Select(e => e.Key)]; foreach (var e in all) if (e.On) on.Add(e.Key); else on.Remove(e.Key); Chosen(); };
+            parts.Children.Add(Group("What is on it", Line("Only what you switch on is sent", "Drag the parts into the order you like.", sorter, true)));
+            parts.Children.Add(d.Front.Count > 0 ? Group("First among your favourites", [.. d.Front.Select(a => Line(a.Label, null, Look.Button("Take back", "Small", () => _ = Public.First(a.Key, a.Label, false))))]) : Group("First among your favourites", Line("None chosen", "They stand by your rating. Right-click a title and choose \u201CPut first on my profile\u201D.", null)));
             parts.Children.Add(d.Apart.Count > 0 ? Group("Titles you keep off it", [.. d.Apart.Select(a => Line(a.Label, null, Look.Button("Put back", "Small", () => _ = Public.Apart(a.Key, a.Label, false))))]) : Group("Titles you keep off it", Line("None", "Right-click a title and choose \u201CKeep off my profile\u201D.", null)));
             if (d.Mode == "link") leave.Add(Line("Make a new link", "The old one stops working at once.", Look.Button("New link", "Small", () => _ = Public.Do(new Ask { Op = "fresh" }))));
         }
@@ -312,29 +326,29 @@ public sealed partial class SettingsView : UserControl, IScreen
 
     public async Task Fresh() { if (open == "profile") await Card(); }
     public void Land() { if (side.Children.Cast<RadioButton>().FirstOrDefault(b => b.IsChecked == true) is { } b) b.Focus(FocusState.Programmatic); }
-    public void Sleep() { if (asleep) return; asleep = true; wasAt = scroll.VerticalOffset; look.Stop(); head.Sleep(); covers.ItemsSource = null; }
+    public void Sleep() { if (asleep) return; asleep = true; wasAt = scroll.VerticalOffset; look.Stop(); head.Sleep(); if (covers is not null) covers.ItemsSource = null; }
     public async void Wake() { if (!asleep) return; asleep = false; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); if (open == "profile") await Card(); else if (open == "look") Sample(); else if (open == "updates" && await Updates.Read() is { } u) Draw(u); }
 }
 
 /// Lines you put in order by dragging the handle, or with Ctrl and the arrow keys. Each has its own switch.
 public sealed partial class Sorter : UserControl
 {
-    public sealed record Entry(string Key, string Label, bool On);
-    const double High = 46; readonly StackPanel all = new(); readonly List<(Entry E, Grid Line, ToggleSwitch Switch)> lines = []; readonly bool one;
+    public sealed record Entry(string Key, string Label, bool On, string? Text = null);
+    readonly double High; readonly StackPanel all = new(); readonly List<(Entry E, Grid Line, ToggleSwitch Switch)> lines = []; readonly bool one;
     public event Action<List<Entry>>? Changed;
     readonly DispatcherTimer edge = new() { Interval = TimeSpan.FromMilliseconds(16) };
 
     /// `one`: the last switch that is on stays on.
     public Sorter(List<Entry> of, bool one = false)
     {
-        this.one = one; Content = all; Margin = new(-15, 0, -10, 0); edge.Tick += (_, _) => Roll(); Unloaded += (_, _) => edge.Stop();
+        this.one = one; High = of.Any(e => e.Text is not null) ? 62 : 46; Content = all; Margin = new(-15, 0, -10, 0); edge.Tick += (_, _) => Roll(); Unloaded += (_, _) => edge.Stop();
         foreach (var e in of)
         {
             var hold = new ContentControl { IsTabStop = true, UseSystemFocusVisuals = true, CornerRadius = new(8), Width = 34, Height = 34, VerticalAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, ManipulationMode = Microsoft.UI.Xaml.Input.ManipulationModes.None, Content = new Grid { Background = Look.Ink(0), Children = { new FontIcon { Glyph = "\uE76F", FontSize = 15, Opacity = 0.7 } } } };
             AutomationProperties.SetName(hold, $"Move {e.Label}"); ToolTipService.SetToolTip(hold, "Drag it, or press Ctrl with the arrow up or down");
             var on = new ToggleSwitch { IsOn = e.On, OnContent = null, OffContent = null, MinWidth = 0, Margin = new(0, 0, -12, 0), VerticalAlignment = VerticalAlignment.Center }; AutomationProperties.SetName(on, e.Label);
             var line = new Grid { Height = High, ColumnSpacing = 10, CornerRadius = new(10), Padding = new(6, 0, 10, 0), Background = Look.Ink(0) }; foreach (var w in new[] { GridLength.Auto, new(1, GridUnitType.Star), GridLength.Auto }) line.ColumnDefinitions.Add(new() { Width = w });
-            var name = new TextBlock { Text = e.Label, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Opacity = e.On ? 1 : 0.62 }; Grid.SetColumn(name, 1); Grid.SetColumn(on, 2); line.Children.Add(hold); line.Children.Add(name); line.Children.Add(on); all.Children.Add(line); lines.Add((e, line, on));
+            var name = new TextBlock { Text = e.Label, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Opacity = e.On ? 1 : 0.62 }; FrameworkElement words = name; if (e.Text is not null) words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, new TextBlock { Text = e.Text, Style = Look.Of("Soft"), FontSize = 13, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis } } }; Grid.SetColumn(words, 1); Grid.SetColumn(on, 2); line.Children.Add(hold); line.Children.Add(words); line.Children.Add(on); all.Children.Add(line); lines.Add((e, line, on));
             on.Toggled += (_, _) => { if (!on.IsOn && one && !lines.Any(l => l.Switch.IsOn)) { on.IsOn = true; MainWindow.Now.Say("One section stays on"); return; } name.Opacity = on.IsOn ? 1 : 0.62; Tell(); };
             hold.PointerPressed += (_, p) => { if (!p.GetCurrentPoint(hold).Properties.IsLeftButtonPressed && p.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse || !hold.CapturePointer(p.Pointer)) return; Lift(line, p.GetCurrentPoint(all).Position.Y); p.Handled = true; };
             hold.PointerMoved += (_, p) => { if (held is null) return; y = p.GetCurrentPoint(all).Position.Y; if (Motion.Up<ScrollViewer>(all) is { } s) inView = p.GetCurrentPoint(s).Position.Y; Drag(); };

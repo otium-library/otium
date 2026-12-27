@@ -21,8 +21,15 @@ public partial class App : Application
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log(e.ExceptionObject?.ToString());
         TaskScheduler.UnobservedTaskException += (_, e) => { Log(e.Exception.ToString()); e.SetObserved(); };
-        UnhandledException += (_, e) => Log(e.Message + "\n" + e.Exception);
+        UnhandledException += (_, e) => { Log(e.Message + "\n" + e.Exception); e.Handled = Goes(); };
         InitializeComponent();
+    }
+    readonly Queue<long> slips = new();
+    /// A mistake behind one button is no reason to close the app. When they come one after the other, something is really broken: then it closes.
+    bool Goes()
+    {
+        var now = Environment.TickCount64; while (slips.TryPeek(out var t) && now - t > 10_000) slips.Dequeue(); slips.Enqueue(now); if (window is null || MainWindow.Now is null || slips.Count > 5) return false;
+        try { MainWindow.Now.Say("That did not work. Otium wrote down why; your library is fine."); return true; } catch { return false; }
     }
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {

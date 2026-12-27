@@ -50,7 +50,10 @@ public sealed partial class MainWindow
             {
                 Prefs.Set(new Ask { Theme = theme }); await Task.Delay(1200); if (Prefs.Light != (theme == "light")) Note("broke", "theme", "the theme did not change to " + theme);
                 foreach (var s in State.Kinds.Prepend("home").Append("fun").ToList()) await See(s, () => Go(s));
-                await See("accounts", Accounts); await See("profile", Profile); await See("settings", () => Settings("look")); await See("notifications", Notices); await See("search", () => Push(() => new SearchView("")));
+                await See("accounts", Accounts); await See("profile", Profile); await See("settings", () => Settings("look"));
+                foreach (var p in new[] { "profile", "look", "order", "general", "tell", "accounts", "cloud", "public", "updates", "about", "look", "profile", "order", "general", "tell", "accounts", "cloud", "public", "updates", "about", "look" })       // every part a second time: one that is put together from what it used before closes the app
+                    try { Settings(p); await Task.Delay(180); } catch (Exception e) { Note("broke", "settings " + p + theme, $"settings, {p}, {theme}: {e.Message}"); }
+                await See("notifications", Notices); await See("search", () => Push(() => new SearchView("")));
                 if ((await Engine.Get("list?kind=movie&src=mine", Wire.Default.ListData))?.Tiles.FirstOrDefault() is { } film) await See("a title", () => Page(film)); else Note("broke", "list", "the list of films is empty");
                 async Task See(string name, Action go)
                 {

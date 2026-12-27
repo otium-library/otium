@@ -117,6 +117,7 @@ public sealed partial class Look : ResourceDictionary
             var rate = new MenuFlyoutSubItem { Text = "Rate it" }; for (var n = 10; n > 0; n--) { var v = n; rate.Items.Add(One(n.ToString(), () => _ = Quick(t, new Ask { Op = "set", Rating = v }, $"You gave {t.Title} {v}"))); } Item(rate);
         }
         Item(new MenuFlyoutSeparator()); Item(One("Choose a cover", () => MainWindow.Now.Wear(t)));
+        if (t.Mine && t.Id is { } mine && Public.Shown && t.Kind is not "music") { var first = Public.IsFirst(mine); Item(One(first ? "Not first on my profile" : "Put first on my profile", () => _ = Public.First(mine, t.Title, !first))); }
         if (t.Mine && t.Id is { } own && Public.Shown) { var off = Public.IsApart(own); Item(One(off ? "Show on my profile" : "Keep off my profile", () => _ = Public.Apart(own, t.Title, !off))); }
         if (!t.Mine && t.Key is not null) { Item(One("Not for me", () => _ = MainWindow.Now.Never(t.Key, t.Title))); }
         return m;

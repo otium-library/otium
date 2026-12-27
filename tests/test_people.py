@@ -31,6 +31,10 @@ def start():
     return run, json.loads(run.stdout.readline())
 
 
+def h_(text):
+    return text.replace("&", "&amp;")
+
+
 def stop(run):
     run.kill()
     run.wait()
@@ -142,7 +146,7 @@ class People(unittest.TestCase):
         self.ask("POST", "/report", form={"handle": "deleted", "why": "other"})
         before = {k: len(v) for k, v in self.dump().items()}
         self.assertEqual(self.ask("DELETE", "/api/people/me", token=token)[0], 200)
-        self.assertEqual({k: before[k] - len(v) for k, v in self.dump().items()}, {"people": 1, "doors": 1, "reports": 1})
+        self.assertEqual({k: before[k] - len(v) for k, v in self.dump().items()}, {"people": 1, "doors": 1, "reports": 1, "banners": 0})
         self.assertEqual(self.ask("GET", "/api/people/me", token=token)[0], 401)
 
     def test_an_address_belongs_to_one_person(self):
@@ -163,7 +167,8 @@ class People(unittest.TestCase):
     def test_words_of_a_stranger_stay_words(self):
         evil = '"><script>alert(1)</script><img src=x onerror=alert(1)>'
         self.someone("evil", "all", name=evil, about=evil, data={"accent": '"/><script>', "back": 'https://image.tmdb.org/"onload="x', "loved": [{**FILM, "title": evil, "sub": evil, "poster": "https://evil.example/a.png", "url": "javascript:alert(1)", "kind": evil}],
-                     "numbers": [{"label": evil, "n": "7"}, {"label": evil, "n": 7}], "feats": [{"title": evil, "done": 1, "total": 2, "rare": evil, "share": 1}], "secret": "kept?"})
+                     "numbers": [{"label": evil, "n": "7"}, {"label": evil, "n": 7}], "feats": [{"title": evil, "done": 1, "total": 2, "rare": evil, "share": 1, "best": [{"title": evil, "share": 1, "icon": "https://evil.example/i.png"}]}], "secret": "kept?", "genres": [{"label": evil, "n": 3}], "langs": [{"label": evil, "n": 3}], "rates": {"hist": [evil, 1], "average": evil},
+                     "played": [{"title": evil, "hours": 5}], "rarest": [{"title": evil, "game": evil, "share": 2, "icon": "javascript:alert(1)"}], "rated": {"movie": [{"title": evil, "score": 9}], evil: [{"title": "x", "score": 9}]}}, parts={**ALL, **{k: True for k in ("played", "rarest", "rates", "genres", "rated", "langs", "banner")}, "order": [evil, "langs"]})
         page = self.ask("GET", "/u/evil")[1]
         self.assertIsNone(re.search(r"<script|javascript:|evil\.example|kept\?", page), page)
         tags = []
@@ -196,9 +201,44 @@ class People(unittest.TestCase):
             self.ask("POST", "/api/people/me", {"face": bad}, token)
             self.assertEqual(self.ask("GET", f"/api/people/face?handle=face&key={key}")[0], 404)
 
+    def test_the_wide_picture(self):
+        token, me, sub = self.someone("wide", "link", parts={**ALL, "banner": True}, wide=JPG)
+        key = me["link"].rsplit("/", 1)[1]
+        self.assertRegex(me["wide"], r"^[\w-]{12}$")
+        got = self.ask("GET", f"/api/people/get?handle=wide&key={key}")[1]
+        self.assertEqual(self.ask("GET", got["wide"])[1], base64.b64decode(JPG))
+        self.assertEqual(self.ask("GET", "/api/people/banner?handle=wide")[0], 404)                     # not without the link
+        self.assertEqual(self.ask("POST", "/api/people/me", {"name": "Rafi"}, token)[1]["wide"], me["wide"])     # nothing said about it: it stays
+        self.assertIn(h_(got["wide"]), self.ask("GET", f"/u/wide/{key}")[1])
+        for change in ({"wide": "not a picture"}, {"wide": base64.b64encode(b"<svg>" * 100).decode()}, {"parts": {**ALL, "banner": False}, "wide": JPG}, {"mode": "off"}):
+            self.ask("POST", "/api/people/me", {"mode": "link", "parts": {**ALL, "banner": True}, "wide": JPG}, token)
+            self.assertEqual(self.ask("POST", "/api/people/me", change, token)[1]["wide"], "", change)
+            self.assertEqual(self.dump()["banners"], [])
+        self.ask("POST", "/api/people/me", {"mode": "link", "parts": {**ALL, "banner": True}, "wide": JPG}, token)
+        self.ask("DELETE", "/api/people/me", token=token)
+        self.assertEqual(self.dump()["banners"], [])
+
+    def test_the_parts_stand_in_the_order_of_the_person(self):
+        some = {"numbers": True, "loved": True, "played": True, "rarest": True, "rates": True, "genres": True, "rated": True, "langs": True, "feats": True}
+        data = {**DATA, "loved": [{**FILM, "score": 9.54}], "played": [{"title": "Hades", "kind": "game", "hours": 210.44}], "rarest": [{"title": "One in a hundred", "game": "Hades", "share": 1.04}, {"title": "No number", "game": "Hades"}],
+                "rates": {"hist": [0, 0, 0, 0, 0, 0, 1, 2, 3, 4], "average": 9.02}, "genres": [{"label": "Drama", "n": 9}], "rated": {"movie": [{**FILM, "score": 10}], "evil": [FILM]}, "langs": [{"label": "Spanish", "n": 12345}]}
+        token, _, _ = self.someone("order", "all", data=data, parts={**some, "order": ["langs", "rates", "evil", "rates", "banner", "loved"]})
+        page = self.ask("GET", "/u/order")[1]
+        for text in ("9.5<", "210 hours", "1% ", "out of 10 ratings", "12,345", "All 57 achievements"):
+            self.assertIn(text.strip(), page)
+        self.assertNotIn("No number", page)
+        at = [page.index(f"<h2>{t}</h2>") for t in ("Languages, in XP", "How Rafi rates", "Loved most", "Most played", "Rarest achievements", "Achievements by game", "Watches most", "Best rated")]
+        self.assertEqual(at, sorted(at))
+        self.ask("POST", "/api/people/me", {"parts": {k: False for k in some}}, token)
+        self.assertEqual(set(self.ask("GET", "/api/people/get?handle=order")[1]) & set(some), set())
+
+    def test_an_older_otium_says_nothing_about_what_it_does_not_know(self):
+        _, me, _ = self.someone("older", "link")
+        self.assertEqual(set(me["parts"]), set(ALL))
+
     def test_too_much_is_turned_away(self):
         token, _, _ = self.someone("much")
-        self.assertEqual(self.ask("POST", "/api/people/me", {"name": "x" * 800_000}, token)[0], 413)
+        self.assertEqual(self.ask("POST", "/api/people/me", {"name": "x" * 3_000_000}, token)[0], 413)
 
     def test_reports_and_the_desk(self):
         token, _, sub = self.someone("reported", "all")

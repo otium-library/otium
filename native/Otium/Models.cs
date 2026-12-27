@@ -51,6 +51,9 @@ public sealed partial class Tile : INotifyPropertyChanged
     public string? Link { get; set; }
     public string? More { get; set; }
     public string? Hear { get; set; }
+    public double Given { get; set; }                   // what its owner rated it, on a profile
+    [JsonIgnore] public string GivenText => Given.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    [JsonIgnore] public Visibility GivenShown => Given > 0 ? Visibility.Visible : Visibility.Collapsed;
     public bool Mine { get; set; }
     public double Progress { get; set; }
     public int Next { get; set; }
@@ -275,13 +278,19 @@ public sealed class CloudData
 public sealed class PublicData
 {
     public bool Offered { get; set; } public bool On { get; set; } public string Waiting { get; set; } = ""; public bool Busy { get; set; } public string Problem { get; set; } = ""; public string Handle { get; set; } = ""; public string Suggest { get; set; } = "";
-    public string Mode { get; set; } = "off"; public string Link { get; set; } = ""; public bool Down { get; set; } public string Site { get; set; } = ""; public string When { get; set; } = ""; public List<PublicPart> Parts { get; set; } = []; public List<PublicPart> Apart { get; set; } = []; public string? Error { get; set; }
+    public string Mode { get; set; } = "off"; public string Link { get; set; } = ""; public bool Down { get; set; } public string Site { get; set; } = ""; public string When { get; set; } = ""; public List<PublicPart> Parts { get; set; } = []; public List<PublicPart> Apart { get; set; } = []; public List<PublicPart> Front { get; set; } = []; public string? Error { get; set; }
 }
 /// Somebody else's profile.
 public sealed class OtherData
 {
     public string Name { get; set; } = ""; public string Bio { get; set; } = ""; public string Art { get; set; } = ""; public string Pic { get; set; } = ""; public string Line { get; set; } = ""; public string Link { get; set; } = ""; public string Report { get; set; } = "";
-    public bool Own { get; set; } public List<Figure> Stats { get; set; } = []; public List<Row> Rows { get; set; } = []; public string? Error { get; set; }
+    public bool Own { get; set; } public List<OtherPart> Parts { get; set; } = []; public string? Error { get; set; }
+}
+/// One part of a profile, in the order its owner chose. Kind: numbers, row, bars, rates or rarest.
+public sealed class OtherPart
+{
+    public string Kind { get; set; } = ""; public string Title { get; set; } = ""; public Row? Row { get; set; } public List<Tile> Tiles { get; set; } = []; public List<Figure> Figures { get; set; } = [];
+    public List<int> Hist { get; set; } = []; public double Average { get; set; } public int Count { get; set; }
 }
 public sealed class PublicPart { public string Key { get; set; } = ""; public string Label { get; set; } = ""; public string Text { get; set; } = ""; public bool On { get; set; } }
 public sealed class AccountsData { public List<Account> Accounts { get; set; } = []; public string? Error { get; set; } }

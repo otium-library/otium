@@ -4,7 +4,9 @@ export const PICTURES = ["steamstatic.com", "store-images.s-microsoft.com", "scd
   "covers.openlibrary.org", "archive.org", "dzcdn.net", "mzstatic.com", "epicgames.com", "ytimg.com", "tvmaze.com", "kitsu.app", "kitsu.io", "crunchyroll.com", "gog-statics.com", "mangadex.org", "igdb.com", "supercell.com"];
 const LINKS = ["themoviedb.org", "imdb.com", "tvmaze.com", "simkl.com", "anilist.co", "myanimelist.net", "kitsu.app", "mangadex.org", "store.steampowered.com", "igdb.com", "gog.com", "epicgames.com", "openlibrary.org", "books.apple.com",
   "music.apple.com", "itunes.apple.com", "deezer.com", "open.spotify.com", "wikipedia.org", "letterboxd.com"];
-export const PARTS = ["numbers", "feats", "loved", "lately", "plan", "face"];
+/// What can stand on a page, in its usual order. "banner" and "face" have their own place at the top.
+export const PLACES = ["numbers", "loved", "played", "rarest", "feats", "rates", "genres", "rated", "lately", "plan", "langs"];
+export const PARTS = [...PLACES, "banner", "face"];
 const KINDS = new Set(["movie", "tv", "anime", "manga", "book", "game", "music"]);
 const RESERVED = new Set(["admin", "api", "desk", "help", "me", "mod", "moderator", "new", "official", "otium", "otium-library", "report", "root", "rules", "support", "system", "null", "undefined"]);
 
@@ -20,23 +22,40 @@ function address(x, hosts) {
     return "";
   }
 }
+const tenth = (x, most) => Math.round(number(x, most) * 10) / 10;
 const list = (x, most, fn) => (Array.isArray(x) ? x.slice(0, most).map((t) => (t && typeof t === "object" ? fn(t) : null)).filter((t) => t?.title) : []);
 const tile = (t) => ({ title: words(t.title, 140), sub: words(t.sub, 70), kind: KINDS.has(t.kind) ? t.kind : "", key: /^[\w:.-]{1,120}$/.test(t.key || "") ? t.key : "", year: Math.round(number(t.year, 3000)) || null,
-  poster: address(t.poster, PICTURES), back: address(t.back, PICTURES), url: address(t.url, LINKS), day: /^\d{4}-\d\d-\d\d$/.test(t.day || "") ? t.day : "" });
+  poster: address(t.poster, PICTURES), back: address(t.back, PICTURES), url: address(t.url, LINKS), day: /^\d{4}-\d\d-\d\d$/.test(t.day || "") ? t.day : "",
+  ...(number(t.score, 10) ? { score: tenth(t.score, 10) } : {}), ...(number(t.hours, 1e6) ? { hours: tenth(t.hours, 1e6) } : {}) });
+const trophy = (t) => ({ title: words(t.title, 90), icon: address(t.icon, PICTURES), share: tenth(t.share, 100), ...(t.game ? { game: words(t.game, 140) } : {}) });
+const figures = (x, most) => (Array.isArray(x) ? x : []).slice(0, most).map((s) => ({ label: words(s?.label, 40), n: Math.round(number(s?.n, 1e9)), ...(number(s?.score, 10) ? { score: tenth(s.score, 10) } : {}) })).filter((s) => s.label && s.n);
 
-export const parts = (x) => Object.fromEntries(PARTS.map((k) => [k, x?.[k] === true]));
+/// What an older Otium does not know of stays unsaid: neither yes nor no.
+export const parts = (x) => {
+  const order = [...new Set(Array.isArray(x?.order) ? x.order : [])].filter((k) => PLACES.includes(k));
+  return { ...Object.fromEntries(PARTS.filter((k) => typeof x?.[k] === "boolean").map((k) => [k, x[k]])), ...(order.length ? { order: [...order, ...PLACES.filter((k) => !order.includes(k))] } : {}) };
+};
 /// The page of a person, and only the parts they chose to show.
 export function page(d, shown) {
   d = d && typeof d === "object" ? d : {};
   const got = { accent: /^#[0-9a-f]{6}$/i.test(d.accent || "") ? d.accent : "#FFB454", back: address(d.back, PICTURES) };
-  if (shown.numbers) got.numbers = (Array.isArray(d.numbers) ? d.numbers : []).slice(0, 8).map((s) => ({ label: words(s?.label, 40), n: Math.round(number(s?.n, 1e9)) })).filter((s) => s.label && s.n);
-  if (shown.feats) got.feats = list(d.feats, 24, (t) => ({ ...tile(t), done: Math.round(number(t.done, 99999)), total: Math.round(number(t.total, 99999)), rare: words(t.rare, 90), share: Math.round(number(t.share, 100) * 10) / 10 })).filter((t) => t.total && t.done && t.done <= t.total);
-  for (const k of ["loved", "lately", "plan"]) if (shown[k]) got[k] = list(d[k], 24, tile);
+  if (shown.order) got.order = shown.order;
+  if (shown.numbers) got.numbers = figures(d.numbers, 8);
+  if (shown.genres) got.genres = figures(d.genres, 8);
+  if (shown.langs) got.langs = figures(d.langs, 8);
+  if (shown.rates && Array.isArray(d.rates?.hist)) {
+    const hist = Array.from({ length: 10 }, (_, i) => Math.round(number(d.rates.hist[i], 1e6))), count = hist.reduce((a, b) => a + b, 0);
+    if (count) got.rates = { hist, count, average: tenth(d.rates.average, 10) };
+  }
+  if (shown.rarest) got.rarest = list(d.rarest, 12, trophy).filter((t) => t.share);
+  if (shown.rated) got.rated = Object.fromEntries([...KINDS].map((k) => [k, list(d.rated?.[k], 24, tile).filter((t) => t.score)]).filter(([, l]) => l.length));
+  if (shown.feats) got.feats = list(d.feats, 24, (t) => ({ ...tile(t), done: Math.round(number(t.done, 99999)), total: Math.round(number(t.total, 99999)), rare: words(t.rare, 90), share: tenth(t.share, 100), best: list(t.best, 5, trophy) })).filter((t) => t.total && t.done && t.done <= t.total);
+  for (const k of ["loved", "played", "lately", "plan"]) if (shown[k]) got[k] = list(d[k], 24, tile);
   return got;
 }
-/// A picture of the person: a small JPEG or PNG, by what is in it and not by what it is called.
-export function face(x) {
-  if (typeof x !== "string" || x.length > 280_000 || !/^[A-Za-z0-9+/]+=*$/.test(x)) return "";
+/// A picture of the person, or the wide one behind their name: a JPEG or PNG, by what is in it and not by what it is called.
+export function face(x, most = 280_000) {
+  if (typeof x !== "string" || x.length > most || !/^[A-Za-z0-9+/]+=*$/.test(x)) return "";
   const b = Buffer.from(x, "base64");
   return b.length > 100 && (b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) || b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ? b.toString("base64") : "";
 }

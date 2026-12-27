@@ -23,13 +23,18 @@ import lookup
 import me
 import prefs
 import shelves as S
+import world as W
 from core import DATA, LIBRARY, load_config, load_json, load_side, save_json
 
 TOKEN = C.SECRETS / "people-token.json"
 FILE = DATA / "online.json"             # what the service said last, and a mark of what it was sent. Nothing is lost with it.
-PARTS = [("numbers", "The numbers", "Films, series, hours in games, achievements"), ("feats", "Game achievements", "From your Steam games"), ("loved", "Favourites", "What you rated 9.5 or higher, or marked as a favourite"),
-         ("lately", "What you finished lately", "With the day"), ("plan", "Your plan", "What you want to get to"), ("face", "Your picture", "The one of your profile here. Without it: the first letter of your name")]
-USUAL = {"numbers": True, "feats": True, "loved": True, "lately": True, "plan": False, "face": True}
+PLACES = [("numbers", "The numbers", "Films, series, episodes, hours in games, achievements"), ("loved", "Favourites", "What you put first, rated 9.5 or higher, or marked as a favourite, with your rating"), ("played", "Most played games", "With your hours"),
+          ("rarest", "Rarest achievements", "And how few players have them"), ("feats", "Achievements by game", "How far you are in each, from Steam"), ("rates", "How you rate", "Your average, and how often you give each number"),
+          ("genres", "What you watch most", "The genres of what you finished"), ("rated", "Your ratings", "What you gave, on every cover, and your best rated of each kind"), ("lately", "What you finished lately", "With the day"),
+          ("plan", "Your plan", "What you want to get to"), ("langs", "Languages", "From Duolingo")]
+TOP = [("banner", "Banner", "The wide picture of your profile here"), ("face", "Your picture", "The one of your profile here. Without it: the first letter of your name")]
+PARTS = PLACES + TOP
+USUAL = {**{k: k != "plan" for k, *_ in PLACES}, "banner": True, "face": True}
 MODES = ("off", "link", "all")
 NOT_SHOWN = {"hentai", "erotica", "erotic", "adult", "nsfw", "sexual content", "softcore"}       # neither on a public page nor anywhere else we send
 LOCK = threading.RLock()
@@ -144,23 +149,26 @@ def _try_on(note, mark):
 
 # ------------------------------------------------------------------ what is shown
 
-def apart(mine_=None):
-    """Titles the person keeps off the page, by their id, with the name to show."""
-    f = ((mine_ or me.load()).get("prefs") or {}).get("apart")
+def apart(mine_=None, what="apart"):
+    """Titles the person keeps off the page, by their id, with the name to show. "front": the ones they put first, in that order."""
+    f = ((mine_ or me.load()).get("prefs") or {}).get(what)
     return {k: v for k, v in f.items() if isinstance(v, str)} if isinstance(f, dict) else {}
 
 
-def _keep_off(ref, on):
+def _keep_off(ref, on, what="apart"):
     with me.LOCK:
         mine_ = me.load()
-        f, it = apart(mine_), next((i for i in (load_json(LIBRARY, {}) or {"items": []})["items"] if i["id"] == ref), None)
+        f, other = apart(mine_, what), "front" if what == "apart" else "apart"
+        it = next((i for i in (load_json(LIBRARY, {}) or {"items": []})["items"] if i["id"] == ref), None)
         if on and it:
-            f[ref] = it["title"]
+            f = {ref: it["title"], **{k: v for k, v in f.items() if k != ref}}         # the last one put first is the first
+            if ref in (there := apart(mine_, other)):
+                mine_["prefs"][other] = {k: v for k, v in there.items() if k != ref}
         elif not on:
             f.pop(ref, None)
         else:
             raise ValueError("that title is not in your library")
-        mine_["prefs"]["apart"] = f
+        mine_["prefs"][what] = f
         save_json(me.FILE, mine_)
     NOW["again"] = True
 
@@ -169,9 +177,9 @@ def _fit(it):
     return not it.get("hidden") and it["medium"] != "learning" and not NOT_SHOWN & {str(g).lower() for g in (it.get("genres") or []) + ((it.get("extra") or {}).get("labels") or [])}
 
 
-def _tile(it, sub="", day=""):
+def _tile(it, sub="", day="", score=False):
     t = S.from_item(it)
-    return {k: v for k, v in {"title": it["title"], "sub": sub, "kind": it["medium"], "key": lookup.key_for(it) or "", "year": it.get("year"), "poster": t.get("poster"), "back": t.get("back"), "url": it.get("url"), "day": day}.items() if v}
+    return {k: v for k, v in {"score": it.get("rating") if score else None, "title": it["title"], "sub": sub, "kind": it["medium"], "key": lookup.key_for(it) or "", "year": it.get("year"), "poster": t.get("poster"), "back": t.get("back"), "url": it.get("url"), "day": day}.items() if v}
 
 
 def _trophies(items, ask):
@@ -181,9 +189,18 @@ def _trophies(items, ask):
         d = feats.page({"id": it["id"], "quick": not (ask and n < 24)}, {"items": [it]})
         if d.get("none") or d.get("unsure") or not d.get("done") or not d.get("total") or "private" in d.get("note", ""):       # what is private on Steam stays private here
             continue
-        rare = min((f for f in d["feats"] if f["done"] and f["share"] > 0), key=lambda f: f["share"], default=None)
-        out.append({**_tile(it), "done": d["done"], "total": d["total"], **({"rare": rare["title"], "share": rare["share"]} if rare and rare["share"] < 50 else {})})
-    return sorted(out, key=lambda t: (-(t["done"] == t["total"]), -t["done"] / t["total"], -t["done"]))
+        rare = sorted((f for f in d["feats"] if f["done"] and 0 < f["share"] < 50), key=lambda f: f["share"])[:12]
+        best = [{"title": f["title"], "share": f["share"], **({"icon": f["icon"]} if (f.get("icon") or "").startswith("https:") else {})} for f in rare]
+        out.append({**_tile(it), "done": d["done"], "total": d["total"], "hours": round(S._hours(it), 1), "best": best, **({"rare": rare[0]["title"], "share": rare[0]["share"]} if rare else {})})
+    return sorted(out, key=lambda t: (-(t["done"] == t["total"] >= 5), -t["done"]))
+
+
+RATED = ("movie", "tv", "anime", "game", "book", "manga")
+
+
+def _on(shown, k):
+    """A page from before the banner could be chosen has a scene, as it always had. A picture of the person's own waits until they say so."""
+    return bool(shown[k]) if k in shown else k == "banner" and prefs.who()["banner"] == "auto"
 
 
 def gather(shown, ask=False):
@@ -192,17 +209,40 @@ def gather(shown, ask=False):
     items = [i for i in lib["items"] if i["id"] not in off and _fit(i)]
     by, done = {i["id"]: i for i in items}, [i for i in items if i["status"] == "completed"]
     loved = sorted((i for i in items if i["medium"] != "music" and (i.get("favorite") or (i.get("rating") or 0) >= 9.5)), key=lambda i: (i.get("rating") or 0, S.last(i)), reverse=True)
-    wide = [b for i in loved or done if i["medium"] in ("movie", "tv", "anime", "game") and (b := (i.get("extra") or {}).get("backdrop"))]
-    out = {"accent": prefs.look().get("accent"), "back": wide[0] if wide else ""}
-    trophies = _trophies(items, ask) if shown.get("feats") or shown.get("numbers") else []
+    first = [by[k] for k in apart(mine_, "front") if k in by and by[k]["medium"] != "music"]
+    loved = first + [i for i in loved if i not in first]
+    out = {"accent": prefs.look().get("accent"), "back": S.scene(loved or sorted(done, key=S.last, reverse=True)) if _on(shown, "banner") and prefs.who()["banner"] == "auto" else ""}
+    trophies = _trophies(items, ask) if any(shown.get(k) for k in ("feats", "numbers", "rarest")) else []
+    scored, given = bool(shown.get("rated")), [i for i in items if i.get("rating") and i["medium"] in RATED]
     if shown.get("numbers"):
         n = lambda *kinds: len([i for i in done if i["medium"] in kinds])
-        out["numbers"] = [{"label": a, "n": b} for a, b in (("Films watched", n("movie")), ("Series and anime finished", n("tv", "anime")), ("Hours in games", round(sum(S._hours(i) for i in items if i["medium"] == "game"))),
+        out["numbers"] = [{"label": a, "n": b} for a, b in (("Films watched", n("movie")), ("Series and anime finished", n("tv", "anime")), ("Episodes seen", sum((i.get("progress") or {}).get("done") or 0 for i in items if i["medium"] in ("tv", "anime") and (i.get("progress") or {}).get("unit") == "episodes")), ("Hours in games", round(sum(S._hours(i) for i in items if i["medium"] == "game"))),
                                                           ("Achievements", sum(t["done"] for t in trophies)), ("Books and manga read", n("book", "manga"))) if b]
     if shown.get("feats"):
-        out["feats"] = trophies[:24]
+        out["feats"] = [{**t, "best": t["best"][:5]} for t in trophies[:24]]
+    if shown.get("rarest"):
+        out["rarest"] = sorted(({**f, "game": t["title"]} for t in trophies for f in t["best"]), key=lambda f: f["share"])[:12]
+    if shown.get("played"):
+        out["played"] = [{**_tile(i, score=scored), "hours": round(S._hours(i), 1)} for i in sorted((i for i in items if i["medium"] == "game" and S._hours(i) >= 1), key=lambda i: -S._hours(i))[:24]]
+    if shown.get("rates") and given:
+        hist = [0] * 10
+        for i in given:
+            hist[max(1, min(10, round(i["rating"]))) - 1] += 1
+        out["rates"] = {"hist": hist, "average": round(sum(i["rating"] for i in given) / len(given), 1)}
+    if shown.get("genres"):
+        count = {}
+        for i in done:
+            if i["medium"] in ("movie", "tv", "anime"):
+                for g in W.canon(i.get("genres")):
+                    count[g] = count.get(g, 0) + 1
+        out["genres"] = [{"label": g, "n": n} for g, n in sorted(count.items(), key=lambda x: (-x[1], x[0]))[:8]]
+    if scored:
+        best = sorted(given, key=lambda i: (i["rating"], S.last(i)), reverse=True)
+        out["rated"] = {k: some for k in RATED if (some := [_tile(i, score=True) for i in best if i["medium"] == k][:24])}
+    if shown.get("langs"):
+        out["langs"] = [{"label": i["title"], "n": n} for i in sorted((i for i in lib["items"] if not i.get("hidden") and i["id"] not in off and i["medium"] == "learning" and i["ids"].get("duolingo")), key=lambda i: -((i.get("progress") or {}).get("done") or 0))[:8] if (n := (i.get("progress") or {}).get("done") or 0)]
     if shown.get("loved"):
-        out["loved"] = [_tile(i, f"Gave it {i['rating']:g}" if i.get("rating") else "") for i in loved[:24]]
+        out["loved"] = [_tile(i, score=True) for i in loved[:24]]
     if shown.get("lately"):
         seen, late = set(), []
         for e in mine_["diary"]:                                       # only what is still in the library: what was removed or hidden is not told
@@ -210,7 +250,7 @@ def gather(shown, ask=False):
                 late.append((e["date"][:10], by[e["ref"]]))
                 seen.add(e["ref"])
         late += [(((i.get("dates") or {}).get("finished") or "")[:10], i) for i in done if i["id"] not in seen and i["medium"] != "music" and re.match(r"\d{4}-\d\d-\d\d", (i.get("dates") or {}).get("finished") or "")]
-        out["lately"] = [_tile(i, "Finished", day) for day, i in sorted(late, key=lambda x: x[0], reverse=True)[:24]]
+        out["lately"] = [_tile(i, "Finished", day, scored) for day, i in sorted(late, key=lambda x: x[0], reverse=True)[:24]]
     if shown.get("plan"):
         out["plan"] = [_tile(i) for i in sorted((i for i in items if i["status"] == "planned" and i["medium"] != "music"), key=lambda i: (i.get("dates") or {}).get("added") or S.last(i), reverse=True)[:24]]
     return out
@@ -229,10 +269,10 @@ def bare(data):
     return b"".join(out) + data[at:]
 
 
-def _face():
-    name = prefs.who()["pic"]
-    data = bare((prefs.PICTURES / name).read_bytes()) if name else b""
-    return base64.b64encode(data).decode() if len(data) <= 200_000 else ""
+def _face(what="pic", most=200_000):
+    name = prefs.who()[what]
+    data = bare((prefs.PICTURES / name).read_bytes()) if name and name not in ("auto", "off") else b""
+    return base64.b64encode(data).decode() if len(data) <= most else ""
 
 
 # ------------------------------------------------------------------ keeping it up to date
@@ -261,9 +301,13 @@ def send(change=None, ask=False):
         if mode != "off":
             own = prefs.who()
             page = {"name": own["name"], "about": own["bio"], "data": gather(shown, ask), "face": _face() if shown.get("face") else ""}
-            mark = hashlib.sha256(json.dumps(page, sort_keys=True).encode()).hexdigest()
+            wide = _face("banner", 1_250_000) if shown.get("banner") else ""
+            hung = base64.urlsafe_b64encode(hashlib.sha256(wide.encode()).digest()).decode()[:12] if wide else ""
+            mark = hashlib.sha256(json.dumps([page, hung], sort_keys=True).encode()).hexdigest()
             if change or mark != (load_side(FILE, {}) or {}).get("sent"):
                 body.update(page, parts=shown)
+                if hung != now.get("wide", ""):                     # it is large, so it only goes when it is another one
+                    body["wide"] = wide
         elif not body:
             return now
         if not body:
@@ -288,14 +332,20 @@ def _quietly(**k):
         NOW["busy"] = False
 
 
+def _top():
+    return prefs.who(), prefs.look().get("accent")
+
+
 def keep_up(leaving):
-    """A few minutes after something changed, and every six hours, when Steam is asked for new achievements as well."""
-    seen, full = None, 0.0
+    """At once when your name, picture, banner or colour changed, a few minutes after something else did, and every six hours, when Steam is asked for new achievements as well."""
+    seen, full, top = None, 0.0, _top()
     while not leaving.wait(20):
         if not signed_in() or not offered():
             continue
         marks = tuple(f.stat().st_mtime if f.exists() else 0 for f in (LIBRARY, me.FILE))
         big = time.time() - full > 6 * 3600
+        if (now := _top()) != top:
+            top, NOW["again"] = now, True
         if NOW["again"] or 0 < NOW["later"] < time.time() or big or (marks != seen and all(time.time() - m > 90 for m in marks)):
             NOW["again"], seen = False, marks
             if big:
@@ -311,6 +361,11 @@ def suggest(name):
     return s if len(s) >= 3 else ""
 
 
+def _place(shown, k):
+    usual, own = [p[0] for p in PLACES], shown.get("order") or []
+    return own.index(k) if k in own else len(own) + usual.index(k)
+
+
 def page(q=None):
     st = load_side(FILE, {}) or {}
     if NOW["mark"] and time.time() - NOW["mark"]["at"] > accounts.WAIT:
@@ -319,7 +374,7 @@ def page(q=None):
     own = own if on else {}
     shown = own.get("parts") or USUAL
     return {"offered": offered(), "on": on, "waiting": NOW["mark"]["url"] if NOW["mark"] else "", "busy": NOW["busy"] or bool(NOW["trying"]), "problem": "Google said yes. Otium's service cannot be reached just now, so Otium keeps trying for a few minutes." if NOW["trying"] else NOW["problem"], "handle": own.get("handle") or "", "suggest": suggest(prefs.who()["name"]), "mode": own.get("mode") or "off",
-            "link": own.get("link") or "", "down": bool(own.get("down")), "site": re.sub(r"^https?://", "", accounts.DOOR) + "/u/", "apart": [{"key": k, "label": t} for k, t in sorted(apart().items(), key=lambda x: x[1].lower())], "parts": [{"key": k, "label": a, "text": b, "on": bool(shown.get(k))} for k, a, b in PARTS],
+            "link": own.get("link") or "", "down": bool(own.get("down")), "site": re.sub(r"^https?://", "", accounts.DOOR) + "/u/", "apart": [{"key": k, "label": t} for k, t in sorted(apart().items(), key=lambda x: x[1].lower())], "front": [{"key": k, "label": t} for k, t in apart(what="front").items()], "parts": [{"key": k, "label": a, "text": b, "on": _on(shown, k)} for k, a, b in sorted(PLACES, key=lambda p: _place(shown, p[0])) + TOP],
             "when": accounts._ago(time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(st["when"]))) if on and st.get("when") else ""}
 
 
@@ -327,8 +382,8 @@ def act(b, port):
     op = b.get("op")
     if op == "signin":
         return begin(port)
-    if op == "apart":
-        _keep_off(b.get("id"), bool(b.get("on")))
+    if op in ("apart", "front"):
+        _keep_off(b.get("id"), bool(b.get("on")), op)
         return {"ok": True}
     if op == "cancel":
         NOW.update(mark=None, trying=None)
@@ -355,6 +410,9 @@ def act(b, port):
                 change["mode"] = b["value"]
             if b.get("kinds") is not None:
                 change["parts"] = {k: k in b["kinds"] for k, *_ in PARTS}
+                order = b.get("rows") or ((load_side(FILE, {}) or {}).get("me") or {}).get("parts", {}).get("order")
+                if order:
+                    change["parts"]["order"] = [k for k in order if any(k == p[0] for p in PLACES)]
             send(change)
         elif op == "fresh":
             send({"fresh": True})

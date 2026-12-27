@@ -58,10 +58,10 @@ public sealed partial class ProfileView : UserControl, IScreen
     }
     void Fold(Grid g) { var narrow = ActualWidth is > 0 and < 940; for (var i = 0; i < g.Children.Count; i++) { var e = (FrameworkElement)g.Children[i]; while (g.RowDefinitions.Count < 4) g.RowDefinitions.Add(new() { Height = GridLength.Auto }); Grid.SetColumn(e, narrow ? 0 : i % 2); Grid.SetRow(e, narrow ? i : i / 2); Grid.SetColumnSpan(e, narrow ? 2 : 1); } }
 
-    static StackPanel Part(string head, string? sub) { var p = new StackPanel { Spacing = 9 }; p.Children.Add(new TextBlock { Text = head, Style = Look.Of("Head") }); if (sub is not null) p.Children.Add(new TextBlock { Text = sub, Style = Look.Of("Soft"), Margin = new(0, -6, 0, 6) }); return p; }
-    static Grid Bar(string label, double share, string value)
+    internal static StackPanel Part(string head, string? sub) { var p = new StackPanel { Spacing = 9 }; p.Children.Add(new TextBlock { Text = head, Style = Look.Of("Head") }); if (sub is not null) p.Children.Add(new TextBlock { Text = sub, Style = Look.Of("Soft"), Margin = new(0, -6, 0, 6) }); return p; }
+    internal static Grid Bar(string label, double share, string value)
     {
-        var g = new Grid { ColumnSpacing = 14, Height = 24 }; g.ColumnDefinitions.Add(new() { Width = new(112) }); g.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); g.ColumnDefinitions.Add(new() { Width = new(92) });
+        var g = new Grid { ColumnSpacing = 14, Height = 24 }; g.ColumnDefinitions.Add(new() { Width = new(128) }); g.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); g.ColumnDefinitions.Add(new() { Width = new(92) });
         g.Children.Add(new TextBlock { Text = label, FontSize = 14, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         var track = new Grid { Height = 8, CornerRadius = new(4), Background = Look.Ink(0x1A) }; track.ColumnDefinitions.Add(new() { Width = new(Math.Max(0.001, share), GridUnitType.Star) }); track.ColumnDefinitions.Add(new() { Width = new(Math.Max(0, 1 - share), GridUnitType.Star) });
         var fill = new Border { CornerRadius = new(4), Background = Prefs.Brush }; if (share > 0) Motion.Grow(fill, false, 120); track.Children.Add(fill); Grid.SetColumn(track, 1); g.Children.Add(track);
@@ -73,9 +73,9 @@ public sealed partial class ProfileView : UserControl, IScreen
         foreach (var g in d.Genres) p.Children.Add(Bar(g.Label, g.Share, g.Hint == "" ? $"{g.N:N0}" : $"{g.N:N0}   {g.Hint}"));
         return p;
     }
-    static UIElement Ratings(ProfileData d)
+    internal static UIElement Ratings(ProfileData d, string title = "How you rate")
     {
-        var p = Part("How you rate", $"{d.Rated:N0} ratings, {d.Average:0.0} on average"); double top = Math.Max(1, d.Hist.Max());
+        var p = Part(title, $"{d.Rated:N0} {(d.Rated == 1 ? "rating" : "ratings")}, {d.Average:0.0} on average"); double top = Math.Max(1, d.Hist.Max());
         var g = new Grid { ColumnSpacing = 6, Height = 232 }; g.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) }); g.RowDefinitions.Add(new() { Height = new(26) });
         for (var i = 0; i < d.Hist.Count; i++)
         {

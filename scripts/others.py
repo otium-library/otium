@@ -21,7 +21,7 @@ import world as W
 from core import norm_title
 
 KEY = re.compile(r"profile:([a-z0-9][a-z0-9-]{1,22}[a-z0-9])(?::([\w-]{16,64}))?")
-FACES = "/api/people/face?"
+FACES = ("/api/people/face?", "/api/people/banner?")
 WAIT = 9                    # seconds. Titles from ten catalogues are there by then
 SOUGHT: dict = {}           # what was asked for in the last minute
 LOCK = threading.Lock()
@@ -46,10 +46,10 @@ def _face(way):
 def _picture(url):
     """The picture of a person, from the service. Never from anywhere it sends us to."""
     with cloud.OPEN.open(images.urllib.request.Request(url, headers={"User-Agent": images.AGENT}), timeout=WAIT) as r:
-        return r.read(400_000), r.headers.get("Content-Type", "")
+        return r.read(1_400_000), r.headers.get("Content-Type", "")
 
 
-images.OWN.append((lambda url: bool(accounts.DOOR) and url.startswith(accounts.DOOR + FACES), _picture))
+images.OWN.append((lambda url: bool(accounts.DOOR) and url.startswith(tuple(accounts.DOOR + f for f in FACES)), _picture))
 
 
 def _tile(p, key):
@@ -139,6 +139,10 @@ def _day(day):
     return f"{d.tm_mday} {time.strftime('%B', d)}" + (f" {d.tm_year}" if d.tm_year != time.localtime().tm_year else "")
 
 
+def _hours(x):
+    return "" if not x else "1 hour" if x == 1 else f"{x:g} hours" if x < 10 else f"{x:,.0f} hours"
+
+
 def page(q, lib):
     """Somebody's profile as the window draws it."""
     key = q.get("key") or ""
@@ -148,16 +152,34 @@ def page(q, lib):
         return {"error": "There is no profile here any more, or its owner has not made it public. If somebody sent you a link, ask them for a new one."}
     except RuntimeError as e:
         return {"error": str(e)}
-    have, rows, secret = W.Have(lib), [], KEY.fullmatch(key)[2]
+    have, parts, secret, name = W.Have(lib), [], KEY.fullmatch(key)[2], p.get("name") or p["handle"]
 
-    def row(name, some, line):
-        tiles = [{**_title(t, have), **line(t)} for t in p.get(some) or []]
+    def row(title, some, line, shape="tall"):
+        tiles = [S._clean({**_title(t, have), "given": t.get("score"), **line(t)}) for t in some or []]
         if tiles:
-            rows.append(S.row(name, "", "tall", tiles))
-    row("Game achievements", "feats", lambda t: {"sub": f"All {t['total']:,}" if t["done"] == t["total"] else f"{t['done']:,} of {t['total']:,}", "progress": t["done"] / t["total"]})
-    row("Loved most", "loved", lambda t: {"sub": t.get("sub")})
-    row("Lately", "lately", lambda t: {"sub": f"Finished {day}" if (day := _day(t.get("day"))) else t.get("sub")})
-    row("Wants to get to", "plan", lambda t: {"sub": str(t.get("year") or "")})
+            parts.append({"kind": "row", "row": S._clean({"title": title, "shape": shape, "tiles": tiles})})
+
+    def bars(title, some):
+        if some:
+            most = max(g["n"] for g in some)
+            parts.append({"kind": "bars", "title": title, "figures": [{"label": g["label"], "n": g["n"], "share": round(g["n"] / most, 3)} for g in some]})
+    kind = lambda t: {"sub": t.get("sub") or S.ONE.get(t.get("kind")) or ""}
+    make = {
+        "numbers": lambda: p.get("numbers") and parts.append({"kind": "numbers", "figures": p["numbers"]}),
+        "loved": lambda: row("Loved most", p.get("loved"), kind),
+        "played": lambda: row("Most played", p.get("played"), lambda t: {"sub": _hours(t.get("hours")), "wide": t.get("back") or t.get("poster")}, "wide"),
+        "rarest": lambda: p.get("rarest") and parts.append({"kind": "rarest", "title": "Rarest achievements", "tiles": [S._clean({"title": t["title"], "sub": t.get("game"), "poster": t.get("icon"), "meta": f"{t['share']:g}%"}) for t in p["rarest"]]}),
+        "feats": lambda: row("Achievements by game", p.get("feats"), lambda t: {"sub": f"All {t['total']:,}" if t["done"] == t["total"] else f"{t['done']:,} of {t['total']:,}", "progress": t["done"] / t["total"]}),
+        "rates": lambda: p.get("rates") and parts.append({"kind": "rates", "title": f"How {name} rates", "hist": p["rates"]["hist"], "average": p["rates"]["average"], "count": p["rates"]["count"]}),
+        "genres": lambda: bars("Watches most", p.get("genres")),
+        "rated": lambda: [row(f"Best rated {what}", (p.get("rated") or {}).get(k), kind) for k, what in (("movie", "films"), ("tv", "series"), ("anime", "anime"), ("game", "games"), ("book", "books"), ("manga", "manga"))],
+        "lately": lambda: row("Lately", p.get("lately"), lambda t: {"sub": f"Finished {day}" if (day := _day(t.get("day"))) else t.get("sub")}),
+        "plan": lambda: row("Wants to get to", p.get("plan"), lambda t: {"sub": str(t.get("year") or "")}),
+        "langs": lambda: bars("Languages, in XP", p.get("langs")),
+    }
+    for k in p.get("order") or make:
+        if k in make:
+            make[k]()
     way = p["handle"] + (f"/{secret}" if secret else "")
-    return {"name": p.get("name") or p["handle"], "bio": p.get("about") or "", "art": p.get("back") or "", "pic": _face(p.get("face")), "line": f"@{p['handle']}", "stats": p.get("numbers") or [], "rows": rows, "link": f"{accounts.DOOR}/u/{way}",
+    return {"name": name, "bio": p.get("about") or "", "art": _face(p.get("wide")) or p.get("back") or "", "pic": _face(p.get("face")), "line": f"@{p['handle']}", "parts": parts, "link": f"{accounts.DOOR}/u/{way}",
             "report": f"{accounts.DOOR}/report?" + urllib.parse.urlencode({"handle": p["handle"], **({"key": secret} if secret else {})}), "own": bool(online.signed_in() and p["handle"] == online.page()["handle"])}

@@ -10,8 +10,8 @@ import * as look from "./page.js";
 
 const HEAD = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 const say = (status, what) => new Response(JSON.stringify(what), { status, headers: { ...HEAD, "Content-Type": "application/json" } });
-const html = (status, text, open = false) => new Response(text, { status, headers: { ...HEAD, "Content-Type": "text/html; charset=utf-8", ...(open ? {} : { "X-Robots-Tag": "noindex" }),
-  "Content-Security-Policy": `default-src 'none'; img-src 'self' ${clean.PICTURES.map((h) => `https://${h} https://*.${h}`).join(" ")}; style-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'` } });
+const html = (status, text, open = false, nonce = "") => new Response(text, { status, headers: { ...HEAD, "Content-Type": "text/html; charset=utf-8", ...(open ? {} : { "X-Robots-Tag": "noindex" }),
+  "Content-Security-Policy": `default-src 'none'; img-src 'self' ${clean.PICTURES.map((h) => `https://${h} https://*.${h}`).join(" ")}; style-src 'self'${nonce && ` 'nonce-${nonce}'`}; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'` } });
 const hash = (text) => createHash("sha256").update(text).digest("base64url");
 const code = () => randomBytes(16).toString("base64url");
 const same = (a, b) => timingSafeEqual(createHash("sha256").update(String(a)).digest(), createHash("sha256").update(String(b)).digest());
@@ -57,20 +57,20 @@ const json = async (request, most) => { try { const d = JSON.parse(await body(re
 
 const site = (request) => process.env.SITE || new URL(request.url).origin;
 const link = (request, p) => (p.handle && p.mode !== "off" ? `${site(request)}/u/${p.handle}${p.mode === "link" ? `/${p.code}` : ""}` : "");
-const own = (request, p) => ({ handle: p.handle || "", mode: p.mode, parts: JSON.parse(p.parts), link: link(request, p), down: !!p.down, at: Number(p.at) });
+const own = async (request, p) => ({ handle: p.handle || "", mode: p.mode, parts: JSON.parse(p.parts), link: link(request, p), down: !!p.down, at: Number(p.at), wide: await store.bannerStamp(p.who) });
 
 /* ------------------------------------------------ your own profile */
 async function signin(request) {
   const b = await json(request, 8000), id = who(await read(b.id_token, b.nonce)), now = Date.now(), token = randomBytes(32).toString("base64url");
   await store.join(id, code(), now);
   await store.open(hash(token), id, now);
-  return say(200, { token, me: own(request, await store.byWho(id)) });
+  return say(200, { token, me: await own(request, await store.byWho(id)) });
 }
 async function mine(request) {
   const p = await me(request);
-  if (request.method === "GET") return say(200, own(request, p));
+  if (request.method === "GET") return say(200, await own(request, p));
   if (request.method === "DELETE") { await store.forget(p.who, !!p.down); return say(200, { ok: true }); }
-  const b = await json(request, 700_000), to = {};
+  const b = await json(request, 2_600_000), to = {};
   if (p.down) throw new No(403, "This profile was taken down because of the rules. You can still delete it.");
   if ("handle" in b) { to.handle = clean.handle(b.handle); if (!to.handle) throw new No(400, "An address has 3 to 24 letters, digits or single hyphens. Some words are kept back."); }
   if ("mode" in b) { if (!["off", "link", "all"].includes(b.mode)) throw new No(400, "That could not be read."); to.mode = b.mode; }
@@ -78,6 +78,8 @@ async function mine(request) {
   if (mode !== "off" && !(to.handle ?? p.handle)) throw new No(400, "Choose an address first.");
   if ("parts" in b) to.parts = JSON.stringify(shown);
   if (b.fresh) to.code = code();
+  if (mode === "off" || !shown.banner) await store.hang(p.who, "");
+  else if ("wide" in b) { const w = clean.face(b.wide, 1_700_000); await store.hang(p.who, w, w && hash(w).slice(0, 12)); }
   if (mode === "off") Object.assign(to, { data: "{}", name: "", about: "", face: "", stamp: "" });              // off means that nothing is here
   else {
     if ("name" in b) to.name = clean.words(b.name, 40);
@@ -87,7 +89,7 @@ async function mine(request) {
     else if ("face" in b) { to.face = clean.face(b.face); to.stamp = to.face ? hash(to.face).slice(0, 12) : ""; }
   }
   if (!await store.change(p.who, { ...to, at: Date.now() })) throw new No(409, "Somebody else has this address. Try another.");
-  return say(200, own(request, await store.byWho(p.who)));
+  return say(200, await own(request, await store.byWho(p.who)));
 }
 async function leave(request) { const t = bearer(request); if (t) await store.shut(hash(t)); return say(200, { ok: true }); }
 
@@ -97,15 +99,15 @@ async function seen(name, key) {
   const h = clean.handle(name), p = h && await store.byHandle(h);
   return p && !p.down && (p.mode === "all" || p.mode === "link" && key && same(key, p.code)) ? p : null;
 }
-const picture = (p) => (p.stamp ? `/api/people/face?${new URLSearchParams({ handle: p.handle, ...(p.mode === "link" ? { key: p.code } : {}), v: p.stamp })}` : "");
-const shown = (p) => ({ handle: p.handle, name: p.name, about: p.about, face: picture(p), at: Number(p.at), ...JSON.parse(p.data) });
+const picture = (p, what = "face", stamp = p.stamp) => (stamp ? `/api/people/${what}?${new URLSearchParams({ handle: p.handle, ...(p.mode === "link" ? { key: p.code } : {}), v: stamp })}` : "");
+const shown = async (p) => { const wide = picture(p, "banner", await store.bannerStamp(p.who)); return { handle: p.handle, name: p.name, about: p.about, face: picture(p), at: Number(p.at), ...JSON.parse(p.data), ...(wide ? { wide } : {}) }; };
 
 async function get(q) {
   const p = await seen(q.get("handle"), q.get("key"));
-  return p ? say(200, shown(p)) : say(404, { error: "Nothing here" });
+  return p ? say(200, await shown(p)) : say(404, { error: "Nothing here" });
 }
-async function face(q) {
-  const p = await seen(q.get("handle"), q.get("key")), b = p?.stamp ? Buffer.from(await store.face(p.who), "base64") : null;
+async function face(q, from = store.face) {
+  const p = await seen(q.get("handle"), q.get("key")), b = p ? Buffer.from(await from(p.who), "base64") : null;
   return b?.length ? new Response(b, { headers: { ...HEAD, "Content-Type": b[0] === 0xff ? "image/jpeg" : "image/png" } }) : say(404, { error: "Nothing here" });
 }
 async function find(q) {
@@ -113,8 +115,8 @@ async function find(q) {
   return say(200, { people: [...text].length < 2 ? [] : (await store.search(text)).map((p) => ({ handle: p.handle, name: p.name, about: p.about, face: picture({ ...p, mode: "all" }) })) });
 }
 async function visit(q) {
-  const p = await seen(q.get("handle"), q.get("key"));
-  return p ? html(200, look.profile(shown(p), p.mode === "link" ? p.code : ""), p.mode === "all") : html(404, look.nothing());
+  const p = await seen(q.get("handle"), q.get("key")), nonce = code();
+  return p ? html(200, look.profile(await shown(p), p.mode === "link" ? p.code : "", nonce), p.mode === "all", nonce) : html(404, look.nothing());
 }
 
 /* ------------------------------------------------ when something is not right */
@@ -138,7 +140,7 @@ async function desk(request) {
   return html(200, look.desk(await store.reports(), key, WHY));
 }
 
-const WAYS = { signin: ["POST", signin], me: ["GET POST DELETE", mine], out: ["POST", leave], get: ["GET", (_, q) => get(q)], face: ["GET", (_, q) => face(q)], find: ["GET", (_, q) => find(q)], page: ["GET", (_, q) => visit(q)], report: ["GET POST", report], desk: ["GET POST", desk] };
+const WAYS = { signin: ["POST", signin], me: ["GET POST DELETE", mine], out: ["POST", leave], get: ["GET", (_, q) => get(q)], face: ["GET", (_, q) => face(q)], banner: ["GET", (_, q) => face(q, store.banner)], find: ["GET", (_, q) => find(q)], page: ["GET", (_, q) => visit(q)], report: ["GET POST", report], desk: ["GET POST", desk] };
 export async function people(request) {
   const u = new URL(request.url), q = new URLSearchParams(u.search), on = /^\/u\/([^/]+)(?:\/([^/]+))?\/?$/.exec(u.pathname);       // whether the address arrives as it was typed or as vercel.json rewrote it
   if (on) { q.set("handle", on[1]); if (on[2]) q.set("key", on[2]); }

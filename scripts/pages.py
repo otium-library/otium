@@ -579,9 +579,8 @@ def profile(accounts):
     rows = [S.row("Your favourites", "", "tall", [S.from_item(i, sub=f"You gave it {i['rating']:g}" if i.get("rating") else S.ONE[i["medium"]]) for i in fav if i["medium"] != "music"], n=30),
             {"title": "Lately", "shape": "tall", "tiles": [S._clean(x) for x in lately]} if lately else None,
             S.row("Most of your hours", "", "tall", [S.from_item(i) for i in played], n=20)]
-    wide = [i for i in fav or sorted(done, key=S.last, reverse=True) if i["medium"] in ("movie", "tv", "anime", "game") and (i.get("extra") or {}).get("backdrop")][:14]
     own = prefs.who()
-    return {**own, "art": S.from_item(wide[date.today().toordinal() % len(wide)])["back"] if wide and own["banner"] == "auto" else "", "line": ". ".join(line) + "." if line else "", "stats": [{"label": a, "n": b} for a, b in stats if b],
+    return {**own, "art": S.scene(fav or sorted(done, key=S.last, reverse=True)) if own["banner"] == "auto" else "", "line": ". ".join(line) + "." if line else "", "stats": [{"label": a, "n": b} for a, b in stats if b],
             "genres": [{"label": g, "n": share[g], "share": round(share[g] / max(share.values()), 3), "note": f"{t['avg'][g][0]:.1f}" if g in t["avg"] and t["avg"][g][1] >= 5 else ""} for g in top],
             "hist": hist, "average": round(sum(i["rating"] for i in rated) / len(rated), 1) if rated else 0, "rated": len(rated), "goals": goals, "year": y,
             "courses": sorted(({"label": i["title"], "n": (i.get("progress") or {}).get("done") or 0} for i in duo), key=lambda c: -c["n"])[:6], "xp": next((i["extra"].get("total_xp") for i in duo if i["extra"].get("total_xp")), 0),

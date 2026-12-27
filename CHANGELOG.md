@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.0-beta.4
+- Fixed: Otium closed when you opened Settings, Appearance a second time. If something in the window goes wrong now, Otium says so and stays open.
+- Your profile online has a new look, in the browser and in the app: a wide banner, your ratings on the covers, the hours in your games, your rarest achievements, how you rate, what you watch most, your best rated of each kind, and your languages.
+- You choose each of these parts and put them in the order you like, in Settings, "Your profile online".
+- The banner and the picture of your profile are choices of their own. Without a banner of your own, a scene from one of your favourites stands there, another one every day.
+- "Put first on my profile" in the menu of a title brings it to the front of your favourites.
+- What is new on the profile stays off until you switch it on, if you already have one.
+- A new name, picture, banner or colour is on your profile within a minute. It could take hours.
+
 ## 3.7.0-beta.3
 - Profiles of other people open inside Otium. "Find a profile" in the menu under your picture, or "Profiles" in the search, finds them by name or address. Paste a link somebody sent you and it opens too.
 - On a profile, a check marks what you also have, and every title Otium knows opens like any other.
