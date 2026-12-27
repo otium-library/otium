@@ -40,6 +40,12 @@ public sealed partial class MainWindow : Window
         dot.BorderBrush = ground; ring.Stroke = ink; edges = InputNonClientPointerSource.GetForWindowId(AppWindow.Id); var mark = Look.Mark(21); mark.VerticalAlignment = VerticalAlignment.Center; word.IsTextScaleFactorEnabled = false;
         Brand.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Children = { mark, word } }; ProfileButton.Content = new Grid { Children = { ring, face, dot } }; Look.Press(ProfileButton); Look.Press(Brand);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "otium.ico"));
+        if (global::Otium.Place.Local)                                // so that nobody takes it for the real one
+        {
+            var number = Path.Combine(AppContext.BaseDirectory, "engine", "VERSION"); Title = "Otium, local test";
+            Root.Children.Add(new Border { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(14), Padding = new(12, 6, 12, 7), CornerRadius = new(14), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xF0, 0x5B, 0x2A, 0x86)),
+                Child = new TextBlock { Text = "Local test " + (File.Exists(number) ? File.ReadAllText(number).Trim() : ""), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) } });
+        }
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         int w = (int)Math.Min(1400 * scale, area.Width * 0.94), h = (int)Math.Min(860 * scale, area.Height * 0.94);

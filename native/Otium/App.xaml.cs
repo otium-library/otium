@@ -46,6 +46,8 @@ public partial class App : Application
         void Back() { var now = GetForegroundWindow(); if (now != h) { if (now != 0) other = now; } else if (other != 0 && other != h) { SetForegroundWindow(other); w.AppWindow.MoveInZOrderAtBottom(); } }
         look.Tick += (_, _) => Back(); w.Activated += (_, _) => Back(); w.Closed += (_, _) => look.Stop(); look.Start();
     }
+    /// The same copy of the app: one from the Store or a local test may be open beside it.
+    static bool Here(System.Diagnostics.Process p) { try { return string.Equals(p.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; } }
     static Mutex? mine;
     /// One window at a time: starting it again brings the open one forward.
     static bool Alone()
@@ -53,7 +55,7 @@ public partial class App : Application
         mine = new Mutex(true, "Otium-" + Place.Port, out var first);
         if (first) return true;
         foreach (var p in System.Diagnostics.Process.GetProcessesByName("Otium"))
-            using (p) if (p.Id != Environment.ProcessId && p.MainWindowHandle != 0) { if (IsIconic(p.MainWindowHandle)) ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); return false; }
+            using (p) if (p.Id != Environment.ProcessId && p.MainWindowHandle != 0 && Here(p)) { if (IsIconic(p.MainWindowHandle)) ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); return false; }
         return true;                                    // the other one is just closing
     }
     [System.Runtime.InteropServices.LibraryImport("user32.dll")][return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint h);

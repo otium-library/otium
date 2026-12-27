@@ -26,6 +26,7 @@ public static class Engine
         var start = new ProcessStartInfo(File.Exists(own) ? own : "pythonw.exe") { WorkingDirectory = dir, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { Path.Combine(dir, "tracker.py"), "--no-browser", "--parent", Environment.ProcessId.ToString() }) start.ArgumentList.Add(a);
         start.Environment["EH_PORT"] = Port.ToString(); if (Place.Store) { start.Environment["EH_HOME"] = Place.Home; start.Environment["OTIUM_STORE"] = "1"; }
+        if (Place.Local) { start.Environment["EH_HOME"] = Place.Home; start.Environment["EH_NO_AUTOSYNC"] = "1"; start.Environment.Remove("EH_CONFIG"); }        // it asks and tells your accounts nothing by itself
         try { using var _ = Process.Start(start); }
         catch (Exception e) { return "The engine could not start: " + e.Message; }
         for (var i = 0; i < 300; i++) { await Task.Delay(40); if (await Probe() == "ready") return null; }

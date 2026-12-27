@@ -83,8 +83,8 @@ def check():
         sys.exit("the packed engine does not run:\n" + said)
 
 
-def main():
-    version = (ROOT / "VERSION").read_text().strip()
+def assemble():
+    """The app with its engine and its own Python, ready to run, in `PACK`."""
     if not (ROOT / "scripts" / "google-app.json").exists() and "--no-sync" not in sys.argv:
         sys.exit("scripts/google-app.json is missing, so online sync would be gone from this version. Run python native/google_app.py first, or add --no-sync.")
     if "--quick" not in sys.argv or not APP.exists():
@@ -95,6 +95,11 @@ def main():
     python(PACK / "engine" / "python")
     engine(PACK / "engine")
     check()
+
+
+def main():
+    version = (ROOT / "VERSION").read_text().strip()
+    assemble()
     dotnet(HERE / "Setup", OUT / "setup")
     stub, final = OUT / "setup" / "Setup.exe", OUT / f"Otium-Setup-{version}.exe"
     r = subprocess.run([str(stub), "--pack", str(PACK), str(final), version])
