@@ -16,6 +16,15 @@ Say which version you have (**Settings**, **Updates**), what you did, what you e
 
 [AI-CONTEXT.md](AI-CONTEXT.md) explains how the parts work together and the rules that are easy to miss. It is written for AI assistants, and just as useful for people.
 
+## Who is doing what
+
+Everything that is planned, being built or about to be released has an [issue](https://github.com/otium-library/otium/issues).
+
+- Labels show how far it is: `backlog` (agreed on, not started), `in progress`, `testing` (built, being tried). `release` marks the steps to get a version out.
+- The [milestone](https://github.com/otium-library/otium/milestones) is the version it belongs to.
+- Assign yourself before you start, so that others know. Tick the steps off as you go, and write down what you decided.
+- It is closed when it is released, not when the code is merged.
+
 ## What must stay true
 
 - The engine uses Python's standard library only.
