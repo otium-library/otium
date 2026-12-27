@@ -1,22 +1,103 @@
 <!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Otium's small service</title>
-<style>
-body { background: #0b0b0e; color: #fff; font: 17px/1.65 "Segoe UI", system-ui, sans-serif; margin: 0; padding: 12vh 24px }
-main { max-width: 36em; margin: auto }
-h1 { font-size: 30px; line-height: 1.2; margin: 0 0 .6em }
-a { color: #ffb454 }
-</style>
-<main>
-<h1>Otium's small service</h1>
-<p>Otium is a free app for Windows that keeps everything you watch, play, read and hear in one library. This address does three small things for it.</p>
-<p><b>Signing in to MyAnimeList.</b> When you press Connect, it takes you to MyAnimeList's own page and hands the permission you give there to the app on your PC. Your password is only typed on MyAnimeList, your lists go straight from there to your PC, and nothing of it is kept here. You can take the permission back at any time in your MyAnimeList account settings.</p>
-<p><b>Looking up games.</b> It asks IGDB about a game for the app. It is not told who asks.</p>
-<p><b>Profiles.</b> People who want to can show a part of their library at an address of their own. Only what they choose is kept here, until they switch it off. There are <a href="/rules">a few rules</a>.</p>
-<p>There are no cookies and no tracking.</p>
-<p><a href="https://github.com/otium-library/otium">Otium and this service's code</a> &nbsp; <a href="https://github.com/otium-library/otium/blob/main/docs/PRIVACY.md">Privacy</a></p>
-<p>Otium is not made or endorsed by MyAnimeList, IGDB or Google.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0e0e11">
+<title>Otium: everything you watch, play, read and hear, in one place</title><meta name="description" content="A free app for Windows that brings your films, series, anime, games, books and music from Steam, Letterboxd, IMDb, MyAnimeList and others into one library.">
+<link rel="canonical" href="https://otium-library.vercel.app/"><meta property="og:type" content="website"><meta property="og:url" content="https://otium-library.vercel.app/"><meta property="og:title" content="Otium: everything you watch, play, read and hear, in one place"><meta property="og:description" content="A free app for Windows that brings your films, series, anime, games, books and music from Steam, Letterboxd, IMDb, MyAnimeList and others into one library."><meta property="og:image" content="https://otium-library.vercel.app/look/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The home screen of Otium with an amber sun behind it"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/look/otium.svg"><link rel="preload" href="/look/barlow.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/look/home.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Otium","alternateName":"Otium Library","url":"https://otium-library.vercel.app/","operatingSystem":"Windows 10, Windows 11","applicationCategory":"EntertainmentApplication","description":"A free app for Windows that brings your films, series, anime, games, books and music from Steam, Letterboxd, IMDb, MyAnimeList and others into one library.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://github.com/otium-library/otium/blob/main/LICENSE","sameAs":["https://github.com/otium-library/otium","https://apps.microsoft.com/detail/9P35J2MG8DQH"]}</script>
+</head><body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="in"><a class="brand" href="/"><svg viewBox="0 0 512 440" aria-hidden="true"><path d="M112 236a144 144 0 0 0 288 0" fill="none" stroke="#F4F1EA" stroke-width="56" stroke-linecap="round"/><circle cx="256" cy="208" r="78" fill="#FFB454"/></svg>Otium</a><nav aria-label="On this page"><a href="#does">What it does</a><a href="#profiles">Profiles</a><a href="#privacy">Privacy</a><a href="#questions">Questions</a></nav><a class="go small" href="#get">Get Otium</a></div></header>
+<main id="main">
+
+<div class="open"><div class="in">
+<div class="words"><h1>Everything you watch, play, read and hear, in one place</h1>
+<p class="lead">Otium brings your lists from Steam, Letterboxd, IMDb, MyAnimeList and others into one library on your PC, and shows what is worth your time next.</p>
+<div class="acts"><a class="go" href="https://apps.microsoft.com/detail/9P35J2MG8DQH">Get it from the Microsoft Store</a><a class="go quiet" href="https://github.com/otium-library/otium/releases/latest">Download the installer</a></div>
+<p class="soft">Free, for Windows 10 and 11. No ads, and no account needed.</p></div>
+<div class="stage"><div class="sun"></div><div class="window"><img src="/look/app/home.webp" srcset="/look/app/home-800.webp 800w, /look/app/home.webp 1600w" sizes="(max-width: 640px) 160vw, (max-width: 1320px) 92vw, 1180px" width="1600" height="929" alt="The home screen of Otium: a large picture of The Boys with the next episode to watch, and below it a row of series to carry on with" fetchpriority="high"></div></div>
+</div></div>
+
+<section id="does"><div class="in pair up">
+<div class="say"><h2>It reads the lists you already have</h2><p>Your films are on Letterboxd, your anime on MyAnimeList, your games on Steam. Otium joins them. A title that is on three of your sites appears once, with every rating beside it.</p><p>Rate or finish something in Otium, and it goes back to your sites too, as far as each of them allows. That is off until you switch it on.</p><p class="soft">Otium never asks for the password of another site.</p></div>
+<table><thead><tr><th scope="col">Site</th><th scope="col">What comes in</th><th scope="col">What goes back</th></tr></thead><tbody>
+<tr><th scope="row">Simkl</th><td data-is="In:">Films, series and anime, with ratings and episodes</td><td data-is="Back:">By itself</td></tr>
+<tr><th scope="row">AniList</th><td data-is="In:">Anime and manga</td><td data-is="Back:">By itself</td></tr>
+<tr><th scope="row">MyAnimeList</th><td data-is="In:">Anime and manga</td><td data-is="Back:">By itself</td></tr>
+<tr><th scope="row">Letterboxd</th><td data-is="In:">Films, ratings, dates, likes and your watchlist</td><td data-is="Back:">Otium makes a file that Letterboxd takes</td></tr>
+<tr><th scope="row">IMDb</th><td data-is="In:">Ratings and your watchlist</td><td data-is="Back:">Otium opens each page, you click</td></tr>
+<tr><th scope="row">Steam</th><td data-is="In:">Games, hours, achievements and your wishlist</td><td data-is="Back:">Steam takes no changes</td></tr>
+<tr><th scope="row">Epic Games</th><td data-is="In:">Your games</td><td data-is="Back:">Epic takes no changes</td></tr>
+<tr><th scope="row">Spotify</th><td data-is="In:">Public playlists</td><td data-is="Back:">Read only</td></tr>
+<tr><th scope="row">Duolingo</th><td data-is="In:">Courses and XP</td><td data-is="Back:">Read only</td></tr>
+</tbody></table>
+</div></section>
+
+<section><div class="in stack">
+<div class="pair turn"><figure class="shot wide"><img src="/look/app/series.webp" srcset="/look/app/series-800.webp 800w, /look/app/series.webp 1600w" sizes="(max-width: 640px) 160vw, (max-width: 900px) 90vw, 760px" width="1600" height="929" alt="The page of Breaking Bad in Otium, with its poster, score and seasons" loading="lazy" decoding="async"></figure>
+<div class="say"><h2>A real page for every title</h2><p>Seasons and episodes with pictures and scores, trailers, cast, reviews, where to watch, and what is like it. One search finds films, series, anime, games, manga, books, music and people.</p></div></div>
+<div class="map"><div class="say"><h2>See which episodes are worth it</h2><p>The ratings map shows every season at a glance: the lighter the square, the better people thought it was. A white line means you have seen it.</p></div>
+<div class="shot" tabindex="0" role="group" aria-label="The ratings map of Breaking Bad"><img src="/look/app/map.webp" srcset="/look/app/map-800.webp 800w, /look/app/map.webp 1460w" sizes="(max-width: 640px) 820px, (max-width: 1320px) 90vw, 1130px" width="1460" height="338" alt="A grid with the score of every episode of Breaking Bad, season by season. The best is season 3, episode 7, with 9.2" loading="lazy" decoding="async"></div></div>
+<div class="pair"><div class="say"><h2>Games, also those Steam does not sell</h2><p>Scores from critics and players, trailers, screenshots and prices. For your Steam games you also see your achievements, how rare each one is and how close you are to the next.</p></div>
+<figure class="shot wide"><img src="/look/app/game.webp" srcset="/look/app/game-800.webp 800w, /look/app/game.webp 1200w" sizes="(max-width: 640px) 160vw, (max-width: 900px) 90vw, 760px" width="1200" height="697" alt="The page of Grand Theft Auto VI in Otium, with scores, trailers and a button for the wishlist" loading="lazy" decoding="async"></figure></div>
+<div class="pair turn"><figure class="shot wide"><img src="/look/app/lounge.webp" srcset="/look/app/lounge-800.webp 800w, /look/app/lounge.webp 1200w" sizes="(max-width: 640px) 160vw, (max-width: 900px) 90vw, 760px" width="1200" height="697" alt="The Lounge in Otium: the shuffle has stopped at the book Red Rising, between other covers" loading="lazy" decoding="async"></figure>
+<div class="say"><h2>Cannot decide? Shuffle</h2><p>The Lounge picks something from your plan, or something you do not know yet, by kind, genre and mood. There are three small games in it as well, for when you would rather not choose at all.</p></div></div>
+</div></section>
+
+<section><div class="in">
+<div class="pair"><div class="say"><h2>Suggestions that say why</h2><p>They come from outside your library, and each one gives its reason. Nobody pays to be in them.</p></div>
+<ul class="reasons big"><li>Because you liked Dark and Arrival</li><li>You rate Mystery 8.4 on average</li><li>Like games you put hours into</li><li>Loved by the few who found it</li></ul></div>
+</div></section>
+
+<section class="day"><div class="in pair turn">
+<figure class="shot wide"><img src="/look/app/light-home.webp" srcset="/look/app/light-home-800.webp 800w, /look/app/light-home.webp 1600w" sizes="(max-width: 640px) 160vw, (max-width: 900px) 90vw, 760px" width="1600" height="929" alt="The home screen of Otium in the light theme" loading="lazy" decoding="async"></figure>
+<div class="say"><h2>As good by day</h2><p>The light theme is a design of its own, not the dark one turned around. The picture of a title melts into a light page.</p><p>Otium can follow Windows, or stay the way you like it.</p></div>
+</div></section>
+
+<section class="sunlit" id="privacy"><div class="in">
+<div class="say"><h2>Your library is a folder on your own PC</h2><p class="lead">Not on a server of ours. Otium has no statistics, no trackers and no ads. This website has no cookies either.</p></div>
+<p class="also">Three things cannot be done on your PC alone. This address does them for the app:</p>
+<dl><div><dt>Signing in to MyAnimeList</dt><dd>When you press Connect, it takes you to MyAnimeList's own page and hands the permission you give there to the app. Your password is only typed on MyAnimeList, and your lists go straight from there to your PC. Nothing of it is kept here, and you can take the permission back in your MyAnimeList settings.</dd></div>
+<div><dt>Looking up games</dt><dd>It asks IGDB about a game for the app. It is not told who asks.</dd></div>
+<div><dt>Profiles, if you make one</dt><dd>Only the parts you choose to show are kept here, until you switch them off. One button deletes all of it at once.</dd></div></dl>
+<p><a href="https://github.com/otium-library/otium/blob/main/docs/PRIVACY.md">Read the whole privacy policy</a></p>
+</div></section>
+
+<section id="profiles"><div class="in">
+<div class="pair"><div class="say"><h2>A page to send to a friend</h2><p>Show your favourites, your game achievements and what you finished lately, at an address of your own. It opens in any browser, without an app or an account.</p><p>You choose what is on it, and whether everybody can open it or only people with your link. It is off until you switch it on, and there are <a href="/rules">a few rules</a>.</p><p class="soft">Profiles are new: they are in the beta, version 3.7, and come to everybody with the next stable version.</p></div>
+<figure><div class="shot"><img src="/look/app/profile.webp" srcset="/look/app/profile-800.webp 800w, /look/app/profile.webp 1600w" sizes="(max-width: 900px) 90vw, 760px" width="1600" height="1225" alt="An example profile: a banner, the name Alex, numbers, game achievements and favourite titles" loading="lazy" decoding="async"></div><figcaption>An example. Alex is made up.</figcaption></figure></div>
+</div></section>
+
+<section><div class="in"><h2>And also</h2><ul class="more">
+<li><h3>What is coming up</h3><p>New episodes, films and games from your list, with the day they arrive.</p></li>
+<li><h3>Games given away</h3><p>Free games from Epic and Steam, on Home and as a notification if you want one.</p></li>
+<li><h3>News of the games you follow</h3><p>New in the beta: updates and seasons, for games on Steam and for mobile games such as Clash Royale.</p></li>
+<li><h3>Titles in 34 languages</h3><p>Browse by genre or by language. Those spoken where you live come first.</p></li>
+<li><h3>The same on every PC</h3><p>Online sync goes through a hidden folder in your own Google Drive, which only Otium can open. Off until you sign in.</p></li>
+<li><h3>Notifications that behave</h3><p>New episodes, sales on your wishlist, new albums. Each kind is switched on by itself, and nothing comes at night.</p></li>
+<li><h3>Made for Windows</h3><p>A native app, not a web page in a frame. Links to Steam, Spotify and Epic open their apps.</p></li>
+<li><h3>From the sofa</h3><p>Mouse, keyboard and game controller all work everywhere.</p></li>
+<li><h3>Your order, your colour</h3><p>Choose the sections, the accent colour, dark or light, and the cover of any title.</p></li>
+</ul></div></section>
+
+<section id="get"><div class="in"><h2>Get Otium</h2>
+<div class="ways"><div><h3>Microsoft Store</h3><p>The simple way, and the right one for most people.</p><ul><li>Signed by Microsoft, so Windows asks nothing</li><li>The Store keeps it up to date</li><li>New versions arrive a little later</li></ul><a class="go" href="https://apps.microsoft.com/detail/9P35J2MG8DQH">Get it from the Store</a></div>
+<div><h3>Installer</h3><p>For those who want new things first.</p><ul><li>Updates itself when you close it</li><li>Beta versions, if you switch them on in Settings</li><li>Not signed yet, so Windows may ask before it runs</li></ul><a class="go quiet" href="https://github.com/otium-library/otium/releases/latest">Download the installer</a></div></div>
+<p class="soft need">You need 64-bit Windows 10 (version 2004 or newer) or Windows 11, and about 100 MB of space. No administrator rights. Choose one of the two: each keeps a library of its own.</p>
+</div></section>
+
+<section id="questions"><div class="in ask"><h2>Questions</h2><div>
+<details><summary>Does it cost anything?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>No. Otium is free, without ads, paid extras or statistics about you. Its code is open under the MIT licence.</p></details>
+<details><summary>Do I need an account?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>No. You can just start adding titles. Connecting Steam, Letterboxd and the others saves you the typing, and only online sync and a profile ask you to sign in with Google.</p></details>
+<details><summary>Will it change my lists on other sites?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>Only where you switch that on, one site at a time. Otium never deletes anything there.</p></details>
+<details><summary>Can I watch or play things in it?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>Trailers and 30 seconds of a song, yes. For the whole film, game or album, Otium takes you to the app or site that has it.</p></details>
+<details><summary>Is there an AI behind the suggestions?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>No. It is arithmetic: what you rated highly, which genres you like better than others, what other people thought, and what you put hours into.</p></details>
+<details><summary>Is there a version for Mac, Linux or phones?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>No. Otium is made for 64-bit Windows 10 and 11. A profile can be opened on anything with a browser.</p></details>
+<details><summary>Windows says it does not know the publisher. Is that right?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>Yes, for the installer. It is not signed yet, so Windows may ask first: choose <b>More info</b>, then <b>Run anyway</b>. The SHA-256 of every installer is on its release page. The version in the Microsoft Store is signed by Microsoft, and Windows asks nothing.</p></details>
+<details><summary>What if I stop using it?<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5l6 6 6-6"/></svg></summary><p>Your library is made of plain files in one folder. The installer version leaves them there unless you tick the box that says otherwise. The Store version takes them with it, so copy the folder first. If you have a profile online, delete it in Otium before you uninstall.</p></details>
+</div></div></section>
 </main>
-</html>
+<footer><div class="in"><a class="brand" href="/"><svg viewBox="0 0 512 440" aria-hidden="true"><path d="M112 236a144 144 0 0 0 288 0" fill="none" stroke="#F4F1EA" stroke-width="56" stroke-linecap="round"/><circle cx="256" cy="208" r="78" fill="#FFB454"/></svg>Otium</a>
+<p class="soft">Otium (OH-tee-um) is the Roman word for time that is your own.</p>
+<nav aria-label="More about Otium"><a href="https://github.com/otium-library/otium">The code on GitHub</a><a href="https://github.com/otium-library/otium/releases">What is new</a><a href="https://github.com/otium-library/otium/discussions">Discussions</a><a href="https://github.com/otium-library/otium/issues">Report a problem</a><a href="https://github.com/otium-library/otium/blob/main/docs/PRIVACY.md">Privacy policy</a><a href="/rules">Rules for profiles</a></nav>
+<p class="fine">Otium is not made or endorsed by any of the sites and shops it reads. It uses the TMDB API but is not endorsed or certified by TMDB. Titles, covers and pictures belong to their owners.</p></div></footer>
+</body></html>

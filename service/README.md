@@ -5,6 +5,7 @@ The part of Otium that cannot live on somebody's PC. It runs at https://otium-li
 | What | Files |
 |---|---|
 | Profiles online: pages, sign-in, search, reports | `api/people.js`, `people.js`, `store.js`, `clean.js`, `page.js`, `look/`, `rules.html` |
+| The website: what Otium is and where to get it | `index.html`, `look/home.css`, `look/app/`, `look/card.jpg` (the picture of a shared link) |
 | Games out of IGDB | `api/games/`, `games.js` |
 | Signing in to MyAnimeList | `api/mal/`, `mal.js` |
 
@@ -28,4 +29,5 @@ A changed setting counts from the next deployment on.
 - A push to `main` that changes something in this folder goes live by itself. Look at the site afterwards.
 - `python -m unittest discover -s tests -p "test_people.py"` runs it on your PC with a database in memory and a stand-in for Google. Never test against the real database.
 - The statements in `store.js` have to work in Postgres and in SQLite, which the tests use. Postgres returns times as text, so they go through `Number()`.
+- The website is plain HTML and CSS without a script. `look/app/` holds the pictures of the README, smaller, each in two sizes; when those change, make these again. The two places that say "beta" (profiles, news of games) change with the stable 3.7.0.
 - The free plan allows 12 functions. All of profiles is one, and `vercel.json` sends the addresses there.

@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /desk
+Disallow: /report
+Sitemap: https://otium-library.vercel.app/sitemap.xml

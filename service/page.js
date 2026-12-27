@@ -5,8 +5,8 @@ const frame = (title, body, about = "", image = "") => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
 <title>${h(title)}</title>${about ? `<meta name="description" content="${h(about)}"><meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(about)}">` : ""}${image ? `<meta property="og:image" content="${h(image)}">` : ""}
 <link rel="icon" href="/look/otium.svg"><link rel="stylesheet" href="/look/profile.css"></head><body>${body}</body></html>`;
-const plain = (title, body) => frame(title, `<main class="plain">${body}</main>`);
-const foot = (more = "") => `<footer><p><a href="https://github.com/otium-library/otium">Made with Otium</a>, a library for everything you watch, play, read and hear.</p><p>${more}<a href="/rules">Rules</a> <a href="https://github.com/otium-library/otium/blob/main/docs/PRIVACY.md">Privacy</a></p>
+const plain = (title, body) => frame(title, `<main class="plain"><p><a class="home" href="/"><img src="/look/otium.svg" width="36" height="36" alt="">Otium</a></p>${body}</main>`);
+const foot = (more = "") => `<footer><p><a href="/">Made with Otium</a>, a library for everything you watch, play, read and hear.</p><p>${more}<a href="/rules">Rules</a> <a href="https://github.com/otium-library/otium/blob/main/docs/PRIVACY.md">Privacy</a></p>
 <p class="small">Covers and names come from TMDB, IGDB, AniList, Steam and other catalogues and belong to their owners. Otium uses the TMDB API but is not endorsed or certified by TMDB.</p></footer>`;
 
 const ONE = { movie: "Film", tv: "Series", anime: "Anime", manga: "Manga", book: "Book", game: "Game", music: "Music" };
@@ -26,7 +26,7 @@ export function profile(p, key) {
 ${numbers}${rows || (numbers ? "" : `<p class="none">${h(name)} has not put anything here yet.</p>`)}</main>${foot(`<a href="/report?${h(new URLSearchParams({ handle: p.handle, ...(key ? { key } : {}) }))}">Report this profile</a> `)}`,
     p.about || `What ${name} watches, plays, reads and hears.`, key ? "" : p.back);
 }
-export const nothing = () => plain("Nothing here", `<h1>Nothing here</h1><p>There is no profile at this address, or its owner has not made it public. If somebody sent you a link, ask them for a new one.</p><p><a href="https://github.com/otium-library/otium">What is Otium?</a></p>`);
+export const nothing = () => plain("Nothing here", `<h1>Nothing here</h1><p>There is no profile at this address, or its owner has not made it public. If somebody sent you a link, ask them for a new one.</p><p><a href="/">What is Otium?</a></p>`);
 export const report = (p, key, why) => plain("Report a profile", `<h1>Report ${h(p.name || p.handle)}</h1><form method="post" action="/report"><input type="hidden" name="handle" value="${h(p.handle)}"><input type="hidden" name="key" value="${h(key)}">
 <fieldset><legend>What is wrong?</legend>${Object.entries(why).map(([k, t]) => `<label><input type="radio" name="why" value="${k}" required> ${t}</label>`).join("")}</fieldset>
 <label class="wide">Anything that helps to understand it, if you like<textarea name="words" rows="4" maxlength="500"></textarea></label><button>Send</button><p class="small">Nothing about you is sent along. See the <a href="/rules">rules</a>.</p></form>`);

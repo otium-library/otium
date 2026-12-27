@@ -1,4 +1,4 @@
-@font-face{font-family:Poster;src:url(barlow.ttf);font-display:swap}
+@font-face{font-family:Poster;src:url(barlow.woff2) format("woff2"),url(barlow.ttf);font-display:swap}
 *{box-sizing:border-box;min-width:0}
 :root{color-scheme:dark;--ground:#0e0e11;--up:#1c1c22;--soft:#a9a7a2;--gold:#ffb454}
 body{margin:0;background:var(--ground);color:#f6f5f2;font:16px/1.55 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;overflow-x:hidden}
@@ -25,7 +25,7 @@ progress{appearance:none;display:block;width:100%;height:5px;margin:9px 0 6px;bo
 progress::-webkit-progress-bar{background:#3a3a42}progress::-webkit-progress-value{background:var(--gold)}progress::-moz-progress-bar{background:var(--gold)}
 .none{padding:48px 40px;color:var(--soft)}
 footer{max-width:1240px;margin:72px auto 0;padding:26px 40px 48px;border-top:1px solid #26262d;color:var(--soft);font-size:14px;display:grid;gap:8px}footer p+p a{margin-right:16px}.small{font-size:13px;color:var(--soft)}
-.plain{max-width:640px;padding:12vh 24px 60px;display:grid;gap:18px}.plain h1{font-size:44px}.plain h2{padding:0;margin-top:12px}.plain ul{padding-left:20px}
+.plain{max-width:640px;padding:12vh 24px 60px;display:grid;gap:18px}.plain h1{font-size:44px}.home{display:inline-flex;gap:12px;align-items:center;font:600 26px/1 Poster,"Arial Narrow",sans-serif;text-decoration:none}.plain h2{padding:0;margin-top:12px}.plain ul{padding-left:20px}
 form{display:grid;gap:18px;justify-items:start}fieldset{border:0;padding:0;margin:0;display:grid;gap:4px}legend{font-weight:600;margin-bottom:6px}
 label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}.wide{display:grid;gap:8px;width:100%}input[type=radio]{accent-color:var(--gold);width:18px;height:18px}
 textarea,input[type=password]{width:100%;font:inherit;color:inherit;background:var(--up);border:1px solid #6d6d78;border-radius:8px;padding:10px 12px}

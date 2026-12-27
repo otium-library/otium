@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="https://otium-library.vercel.app"><b>Website</b></a> ·
   <a href="https://github.com/otium-library/otium/releases/latest"><b>Download for Windows</b></a> ·
   <a href="https://apps.microsoft.com/detail/9P35J2MG8DQH"><b>Microsoft Store</b></a> ·
   <a href="CHANGELOG.md">What is new</a> ·
@@ -395,7 +396,7 @@ otium/
 │   ├── connectors.py   One function for each site
 │   ├── world.py        Suggestions from outside your library
 │   └── ...             See the table below
-├── service/            The small web service for IGDB and MyAnimeList
+├── service/            The website, and the small service for IGDB, MyAnimeList and profiles
 ├── app/                The browser version from before 3.0, on the same engine
 ├── tests/              All tests, and the tour through the window
 └── docs/               Pictures and the privacy policy
