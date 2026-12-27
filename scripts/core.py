@@ -339,12 +339,15 @@ def secure():
     _CHECKS.append(all_ := ssl.create_default_context())
     if sys.platform != "win32":
         return all_
-    good = [der for der, c in zip(all_.get_ca_certs(binary_form=True), all_.get_ca_certs()) if ssl.cert_time_to_seconds(c["notAfter"]) > time.time()]
-    if not good:
+    try:
+        good = [der for der, c in zip(all_.get_ca_certs(binary_form=True), all_.get_ca_certs()) if ssl.cert_time_to_seconds(c["notAfter"]) > time.time()]
+        if not good:
+            return all_
+        out = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        out.verify_flags = all_.verify_flags
+        out.load_verify_locations(cadata=b"".join(good))
+    except (ValueError, KeyError, OSError):              # one that cannot be read must not keep Otium from starting: then Windows' own list as it is
         return all_
-    out = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    out.verify_flags = all_.verify_flags
-    out.load_verify_locations(cadata=b"".join(good))
     _CHECKS[0] = out
     return out
 

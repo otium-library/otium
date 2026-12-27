@@ -187,6 +187,17 @@ class Tiers(Clean):
 
     CARDS = [{**FILM, "key": f"m-{n}", "title": t, "year": y, "genres": g, "score": s, "votes": 900, "ids": {}, "source": "Simkl", "poster": "https://image.tmdb.org/t/p/w500/a.jpg"} for n, (t, y, g, s) in enumerate((("Old Crime", 1974, ["Crime", "Drama"], 9.1), ("New Crime", 2014, ["Crime", "Thriller"], 7.2), ("New Drama", 2016, ["Drama"], 8.4)))]
 
+    def test_hundreds_go_in_with_one_press(self):
+        lid, names = self.new(), [f"Film Number {n}" for n in range(1, 1201)]
+        for n, t in enumerate(names):
+            T.SEEN[f"k{n}"] = {**FILM, "key": f"k{n}", "title": t, "ids": {"tmdb": str(9000 + n)}}
+        T.SEEN["again"] = {**FILM, "key": "again", "title": names[0], "ids": {"imdb": "tt9"}}
+        keys = [*(f"k{n}" for n in range(1200)), "again"]
+        self.do(op="collect", list=lid, keys=keys)
+        self.assertEqual(self.rows(lid)["U"], names, "all of them, in the order they stood, and the same film from two catalogues once")
+        self.do(op="uncollect", list=lid, keys=keys)
+        self.assertEqual(self.rows(lid), {})
+
     def ask(self, lid, **q):
         return T.add_page({"list": lid, "src": "all", **q}, D.library(), None, ON)
 
@@ -256,6 +267,11 @@ class Tiers(Clean):
     def test_wikipedia_says_the_genre_in_its_first_sentence(self):
         c = {"source": "Wikipedia", "overview": "Inception is a 2010 science fiction heist film written by a man who likes horror. It is a comedy."}
         self.assertEqual(sift.genres_of(c), ["Sci-Fi"])
+
+    def test_a_certificate_that_cannot_be_read_does_not_stop_otium(self):
+        with mock.patch.object(core, "_CHECKS", []), mock.patch.object(core.ssl, "cert_time_to_seconds", side_effect=ValueError("odd date")), mock.patch.object(core.sys, "platform", "win32"):
+            c = core.secure()
+        self.assertEqual((c.verify_mode, c.check_hostname), (core.ssl.CERT_REQUIRED, True), "and nothing is checked less")
 
     def test_the_window_can_ask(self):
         for path in ("/api/tiers", "/api/tier", "/api/tieradd", "/api/tierwho"):

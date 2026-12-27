@@ -99,25 +99,28 @@ class Have:
     def __init__(self, lib):
         self.ids, self.names, self.artists = {}, {}, set()
         for it in lib.get("items", []):
-            m = it["medium"]
-            for k, v in it["ids"].items():
-                for g in self._groups(k, m):
-                    self.ids[f"{g}:{v}"] = it["id"]
-            titles = {it["title"], (it.get("extra") or {}).get("alt_title"), (it.get("extra") or {}).get("original_title")}
-            titles |= {s.get("title") for s in it.get("sources", [])}
-            for t in filter(None, titles):
-                n = norm_title(t)
-                if not n:
-                    continue
-                if m == "music":
-                    for a in (it.get("creator") or "").split(", "):
-                        self.names[("music", n, norm_title(a))] = it["id"]
-                else:
-                    self.names[(self._fam(m), n, it.get("year"))] = it["id"]
-                    if m in ("game", "book", "manga"):
-                        self.names[(self._fam(m), n, None)] = it["id"]
+            self.add(it)
+
+    def add(self, it):
+        m = it["medium"]
+        for k, v in it["ids"].items():
+            for g in self._groups(k, m):
+                self.ids[f"{g}:{v}"] = it["id"]
+        titles = {it["title"], (it.get("extra") or {}).get("alt_title"), (it.get("extra") or {}).get("original_title")}
+        titles |= {s.get("title") for s in it.get("sources", [])}
+        for t in filter(None, titles):
+            n = norm_title(t)
+            if not n:
+                continue
             if m == "music":
-                self.artists |= {norm_title(a) for a in (it.get("creator") or "").split(", ") if a}
+                for a in (it.get("creator") or "").split(", "):
+                    self.names[("music", n, norm_title(a))] = it["id"]
+            else:
+                self.names[(self._fam(m), n, it.get("year"))] = it["id"]
+                if m in ("game", "book", "manga"):
+                    self.names[(self._fam(m), n, None)] = it["id"]
+        if m == "music":
+            self.artists |= {norm_title(a) for a in (it.get("creator") or "").split(", ") if a}
 
     @staticmethod
     def _fam(m):

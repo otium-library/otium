@@ -242,13 +242,13 @@ public sealed partial class TierView : UserControl, IScreen
         if (On(t) is not { } from) return; var was = from.Tiles.IndexOf(t); var held = keys || Held() == t; var to = shelves.FirstOrDefault(s => s.Name == row); if (to == from && n is null) return;
         if (to is null) { var next = from.Tiles.ElementAtOrDefault(was + 1) ?? from.Tiles.ElementAtOrDefault(was - 1); from.Tiles.RemoveAt(was); if (held) if (next is not null) Focus(next, keys); else Land(); }
         else { Shift(t, from, to, n ?? to.Tiles.Count); if (held) Focus(t, keys); }
-        Tell(); t.Tier = row; if (to is not null) Speak($"{t.Title}: {Tiers.Word(row)}, {to.Tiles.IndexOf(t) + 1} of {to.Tiles.Count}"); await Keep(t, row, to?.Tiles.IndexOf(t));
-        if (to is null) MainWindow.Now.Say($"{t.Title} is out of this list", async () => { await Keep(t, from.Name, was); await Load(); });
+        Tell(); t.Tier = row; if (to is not null) Speak($"{t.Title}: {Tiers.Word(row)}, {to.Tiles.IndexOf(t) + 1} of {to.Tiles.Count}"); var kept = await Keep(t, row, to?.Tiles.IndexOf(t));
+        if (to is null && kept) MainWindow.Now.Say($"{t.Title} is out of this list", async () => { await Keep(t, from.Name, was); await Load(); });
     }
-    async Task Keep(Tile t, string row, int? n)
+    async Task<bool> Keep(Tile t, string row, int? n)
     {
-        if (await Engine.Post("tiers", new Ask { Op = "put", List = id, Ref = t.Ref, Tier = row, N = n }) is { Ok: true }) { MainWindow.Now.Ranked(this); return; }
-        MainWindow.Now.Say("That did not work. The list is as it was."); await Load();
+        if (await Engine.Post("tiers", new Ask { Op = "put", List = id, Ref = t.Ref, Tier = row, N = n }) is { Ok: true }) { MainWindow.Now.Ranked(this); return true; }
+        MainWindow.Now.Say("That did not work. The list is as it was."); await Load(); return false;
     }
     void Speak(string text) => (FrameworkElementAutomationPeer.FromElement(title) ?? FrameworkElementAutomationPeer.CreatePeerForElement(title))?.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.MostRecent, text, "tier");
     void Focus(Tile t, bool keys)

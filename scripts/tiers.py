@@ -27,6 +27,7 @@ LOCK = threading.RLock()
 RANKS = ("S", "A", "B", "C", "D", "F")
 ROWS = (*RANKS, "U")                    # U: unranked
 LONG = 80                               # the longest name of a list
+MOST = 5000                             # so many titles go into a list with one press
 SEEN: dict = {}                         # the cards that were on the screen lately, so that placing one asks nobody again
 GONE: dict = {}                         # what was deleted since the start, for "Undo"
 MADE: dict = {}                         # who was asked for lately -> what is theirs
@@ -49,15 +50,21 @@ def save(lists):
     save_json(FILE, {"lists": lists})
 
 
-def _lib(cards):
-    """Cards by any name, asked the way the library is asked: the same film from two catalogues is one film."""
-    return W.Have({"items": [{"id": r, "medium": c["medium"], "title": c["title"], "year": c.get("year"), "ids": c.get("ids") or {}, "creator": c.get("creator"), "extra": {}} for r, c in cards]})
+class _where:
+    """Says where a card stands in this list: its ref, or None. Asked the way the library is asked: the same film from two catalogues is one film."""
 
+    def __init__(self, one):
+        self.keys, self.have = {}, W.Have({})
+        for r, e in one["in"].items():
+            self.add(r, e["card"])
 
-def _where(one):
-    """A function that says where a card stands in this list: its ref, or None."""
-    keys, have = {e["card"].get("key"): r for r, e in one["in"].items() if e["card"].get("key")}, _lib((r, e["card"]) for r, e in one["in"].items())
-    return lambda c: keys.get(c.get("key")) or have.find(c)
+    def add(self, ref, c):
+        if c.get("key"):
+            self.keys[c["key"]] = ref
+        self.have.add({"id": ref, "medium": c["medium"], "title": c["title"], "year": c.get("year"), "ids": c.get("ids") or {}, "creator": c.get("creator"), "extra": {}})
+
+    def __call__(self, c):
+        return self.keys.get(c.get("key")) or self.have.find(c)
 
 
 def of_item(it):
@@ -88,12 +95,13 @@ def _name(text):
     return " ".join(str(text or "").split())[:LONG]
 
 
-def _add(one, c, row, n):
+def _add(one, c, row, pos):
     kept = me.slim(c)
     ref = stable_id({"medium": kept["medium"], "title": kept["title"], "year": kept.get("year"), "ids": kept.get("ids") or {}})
     while ref in one["in"]:                                # two songs of one name
         ref += "-2"
-    one["in"][ref] = {"row": row, "pos": _seat(one, row, ref, n), "at": now_iso(), "card": kept}
+    one["in"][ref] = {"row": row, "pos": pos, "at": now_iso(), "card": kept}
+    return ref
 
 
 def act(b, lib, card):
@@ -109,7 +117,7 @@ def act(b, lib, card):
             return {"error": "this title could not be found"}
     if op in ("collect", "uncollect"):
         own = {i["id"]: i for i in lib["items"]}
-        c = [x for k in (b.get("keys") or [])[:500] for x in [of_item(own[k]) if k in own else SEEN.get(k)] if x and x.get("medium") in W.KINDS]
+        c = [x for k in (b.get("keys") or [])[:MOST] for x in [of_item(own[k]) if k in own else SEEN.get(k)] if x and x.get("medium") in W.KINDS]
     with LOCK:
         lists = load()
         if op == "new":
@@ -139,20 +147,23 @@ def act(b, lib, card):
                 if old:
                     one["in"][ref] = {"row": b["tier"], "pos": _seat(one, b["tier"], ref, b.get("n")), "at": now_iso(), "card": old["card"]}
                 else:
-                    _add(one, c, b["tier"], b.get("n"))
+                    _add(one, c, b["tier"], _seat(one, b["tier"], None, b.get("n")))
             elif ref:
                 if ref in one["in"]:
                     GONE[lid, ref] = one["in"].pop(ref)
         elif op == "collect":
             one = lists[lid]
+            at, pos = _where(one), _seat(one, "U", None)
             for x in c:
-                if not _where(one)(x):
-                    _add(one, x, "U", None)
+                if not at(x):
+                    at.add(_add(one, x, "U", pos), x)
+                    pos += 1
         elif op == "uncollect":                            # "Undo": what has been given a tier since then stays
             one = lists[lid]
+            at = _where(one)
             for x in c:
-                ref = _where(one)(x)
-                if ref and one["in"][ref]["row"] == "U":
+                ref = at(x)
+                if ref in one["in"] and one["in"][ref]["row"] == "U":
                     GONE[lid, ref] = one["in"].pop(ref)
         else:
             return {"error": "that is not something this can do"}
@@ -220,8 +231,9 @@ def hint(name):
 def _card(c, it, at, one):
     """A card of the search: the picture, the name, the line under it, and the row it has in this list."""
     if c.get("key"):
-        if len(SEEN) > 3000:
-            SEEN.clear()
+        if len(SEEN) > MOST:                               # the oldest go: what is on the screen can still be placed
+            for k in list(SEEN)[:500]:
+                SEEN.pop(k, None)
         SEEN[c["key"]] = me.slim(c)
     t = S.from_item(it) if it else S.from_card(c)
     src = it or c
