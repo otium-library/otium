@@ -158,7 +158,7 @@ BACKUPS = HOME / "backups"
 MENDED = DATA / "mended.json"                           # what was repaired, until the window has said so
 UNSURE = DATA / "cloud" / "mended"                      # online sync must not take what a mended file lacks for something you deleted
 MENDING = threading.RLock()
-WHOLE = {"library.json", "personal.json", "overrides.json", "manual.json", "fun.json", "outbox.json", "tiers.json", "config.json"}      # one object each; covers.json is a list
+WHOLE = {"library.json", "personal.json", "overrides.json", "manual.json", "fun.json", "outbox.json", "tiers.json", "years.json", "config.json"}      # one object each; covers.json is a list
 KEYS = (("steam", "api_key"), ("tmdb", "api_key"))      # the parts of the settings that are locked too
 
 
@@ -166,7 +166,7 @@ def _kept():
     """The files that have copies: name of the copy -> (file, what it is called when the window speaks of it)."""
     out = {"personal": (DATA / "personal.json", "your diary and plans"), "edits": (OVERRIDES, "your ratings and changes"), "added": (MANUAL, "the titles you added"),
            "covers": (DATA / "covers.json", "the covers you chose"), "fun": (DATA / "fun.json", "your scores in the Lounge"), "sites": (DATA / "outbox.json", "your list for other sites"),
-           "tiers": (DATA / "tiers.json", "your tier lists")}
+           "tiers": (DATA / "tiers.json", "your tier lists"), "years": (DATA / "years.json", "what belongs to which year")}
     if CONFIG == HOME / "config.json":                  # settings from somewhere else (EH_CONFIG) are only read
         out["settings"] = (CONFIG, "your settings")
     return out
@@ -678,7 +678,13 @@ BUILDING = threading.RLock()
 def build_library() -> dict:
     """The library file is written anew from its sources. One at a time: accounts are read side by side."""
     with BUILDING:
-        return _build()
+        lib = _build()
+        try:
+            import yearbook
+            yearbook.note(lib)
+        except Exception as e:                      # a year that cannot be written down never costs anybody the library
+            print(f"  year: not written down ({type(e).__name__}: {e})")
+        return lib
 
 
 def looked_up(name):

@@ -18,6 +18,7 @@ import recent
 import shelves as S
 import tunes
 import world as W
+import yearbook
 from core import LIBRARY, SYNC_LOG, load_config, load_json, shared
 
 PAGE = 150
@@ -556,7 +557,7 @@ def profile(accounts):
     items, t, y = [i for i in lib["items"] if not i.get("hidden")], W.taste(lib, mine), date.today().year
     of = {k: [i for i in items if i["medium"] == k] for k in (*W.KINDS, "learning")}
     rated = [i for i in items if i.get("rating") is not None and i["medium"] in ("movie", "tv", "anime", "manga", "book", "game")]
-    hours = sum(S._hours(i) for i in of["game"])
+    hours = sum(S._hours(i) for i in of["game"] if not S.tool(i))
     screen = of["movie"] + of["tv"] + of["anime"]
     done = [i for i in screen if i["status"] == "completed"]
     eps = sum((i.get("progress") or {}).get("done") or 0 for i in of["tv"] + of["anime"] if (i.get("progress") or {}).get("unit") == "episodes")
@@ -572,7 +573,7 @@ def profile(accounts):
     for i in rated:
         hist[max(1, min(10, round(i["rating"]))) - 1] += 1
     fav = sorted((i for i in items if (i.get("rating") or 0) >= 9.5 or i.get("favorite")), key=lambda i: (i.get("rating") or 0, S.last(i)), reverse=True)
-    played = sorted((i for i in of["game"] if S._hours(i)), key=lambda i: -S._hours(i))
+    played = sorted((i for i in of["game"] if S._hours(i) and not S.tool(i)), key=lambda i: -S._hours(i))
     who: dict = {}
     for i in of["music"]:
         for a in filter(None, (i.get("creator") or "").split(", ")):
@@ -582,12 +583,12 @@ def profile(accounts):
                "poster": covers.chosen([e["ref"]] if e.get("ref") else []).get("poster") or e.get("poster"), "id": e.get("ref"), "kind": e.get("medium")} for e in mine["diary"][:20]]
     if not lately:                                # nothing logged here yet: what the sites say you did last
         lately = [{"title": i["title"], "sub": _ago(S.last(i)), "poster": S.from_item(i).get("poster"), "id": i["id"], "kind": i["medium"]} for i in sorted((i for i in items if i["medium"] != "music" and S.last(i)), key=S.last, reverse=True)[:20]]
-    goals = []
+    goals, year = [], yearbook.count(items, y)
     for k, label in (("movie", "Films"), ("tv", "Series and anime"), ("book", "Books and manga"), ("game", "Games")):
         g = mine["goals"].get(k)
         n = g["n"] if g and g.get("year") == y else 0
         kinds = {"tv": ("tv", "anime"), "book": ("book", "manga")}.get(k, (k,))
-        got = sum(1 for i in items if i["medium"] in kinds and i["status"] == "completed" and ((i.get("dates") or {}).get("finished") or "").startswith(str(y)))
+        got = sum(year[k] for k in kinds)
         goals.append({"kind": k, "label": label, "n": n, "done": got})
     log = (load_json(SYNC_LOG, []) or [{}])[0].get("at")
     line = []

@@ -273,6 +273,15 @@ public sealed class UpdateData
     public bool Auto { get; set; } public string Channel { get; set; } = "stable"; public string Now { get; set; } = ""; public bool Fresh { get; set; } public List<string> News { get; set; } = []; public string Stuck { get; set; } = "";
 }
 public sealed class Figure { public string Label { get; set; } = ""; public double N { get; set; } public double Share { get; set; } [JsonPropertyName("note")] public string Hint { get; set; } = ""; public string Kind { get; set; } = ""; public int Done { get; set; } }
+/// One year (`scripts/yearbook.py`): the page of it, and the pages that tell it.
+public sealed class YearData
+{
+    public int Year { get; set; } public List<int> Years { get; set; } = []; public bool Now { get; set; } [JsonPropertyName("note")] public string Hint { get; set; } = ""; public List<Figure> Figures { get; set; } = []; public List<Figure> Months { get; set; } = []; public List<Figure> Genres { get; set; } = [];
+    public List<YearList> Lists { get; set; } = []; public List<Row> Rows { get; set; } = []; public List<Slide> Slides { get; set; } = []; public string? Error { get; set; }
+}
+/// Titles that all carry one day: a list somebody brought in, until its owner says that they belong to the year.
+public sealed class YearList { public string Id { get; set; } = ""; public string Title { get; set; } = ""; public int N { get; set; } [JsonPropertyName("note")] public string Hint { get; set; } = ""; public bool In { get; set; } public bool Asked { get; set; } }
+public sealed class Slide { public string Kind { get; set; } = ""; public string Small { get; set; } = ""; public string Big { get; set; } = ""; public string Line { get; set; } = ""; public List<Tile> Tiles { get; set; } = []; public List<Figure> Bars { get; set; } = []; }
 public sealed class ProfileData
 {
     public string Name { get; set; } = ""; public string Bio { get; set; } = ""; public string Pic { get; set; } = ""; public string Banner { get; set; } = "auto"; public string Art { get; set; } = ""; public string Line { get; set; } = ""; public List<Figure> Stats { get; set; } = []; public List<Figure> Genres { get; set; } = []; public List<int> Hist { get; set; } = [];
@@ -367,6 +376,6 @@ public sealed class Ask
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-[JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)),
+[JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)), JsonSerializable(typeof(YearData)),
  JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(SitesData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(TheirsData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(TierLists)), JsonSerializable(typeof(TierPage)), JsonSerializable(typeof(TierFill)), JsonSerializable(typeof(TierWho)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
 public sealed partial class Wire : JsonSerializerContext { }

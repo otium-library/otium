@@ -22,7 +22,7 @@ PLACE = pack.OUT / "local"
 APP, LIBRARY = PLACE / "app", PLACE / "library"
 REAL = Path(os.environ.get("APPDATA", "")) / "Otium"
 # Named one by one, so that whatever is added later stays out until somebody has thought about it.
-FILES = ("library.json", "overrides.json", "personal.json", "tiers.json", "recent.json", "fun.json", "covers.json", "radar.json", "discover.json", "gaps.json", "simkl-folded.json")
+FILES = ("library.json", "overrides.json", "personal.json", "tiers.json", "years.json", "recent.json", "fun.json", "covers.json", "radar.json", "discover.json", "gaps.json", "simkl-folded.json")
 FOLDERS = ("sources", "me", "covers", "cache")
 SETTINGS = ("profile", "look", "off")
 

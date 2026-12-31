@@ -127,7 +127,7 @@ public sealed partial class Theatre : UserControl, IOver
     public static Button Close()
     {
         var b = new Button { Style = Look.Of("Icon"), Content = "\uE711", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new(12, 8, 0, 0) }; b.Click += (_, _) => MainWindow.Now.Shut();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, "Back to the page"); ToolTipService.SetToolTip(b, "Back to the page (Esc)"); return b;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, "Back to the page"); ToolTipService.SetToolTip(b, new ToolTip { Content = "Back to the page (Esc)", RequestedTheme = ElementTheme.Dark }); return b;
     }
     Theatre(List<Tile> all, int at)
     {

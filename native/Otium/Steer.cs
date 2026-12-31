@@ -43,6 +43,7 @@ public sealed partial class MainWindow
         if (On(Hand.Ways)) Step(On(Hand.Up) ? FocusNavigationDirection.Up : On(Hand.Low) ? FocusNavigationDirection.Down : On(Hand.Left) ? FocusNavigationDirection.Left : FocusNavigationDirection.Right);
         if (On(Hand.A)) { if (at is null || sheet is not null && !Inside(at, sheet.Child) || sheet is null && over is null && !Inside(at, Root)) Step(FocusNavigationDirection.Down); else Press(at); return; }
         if (sheet is null && over is Theatre film) { if (On(Hand.X)) film.Pause(); if (On(Hand.LT)) film.Skip(-10); if (On(Hand.RT)) film.Skip(10); return; }
+        if (sheet is null && over is Story told_) { if (On(Hand.LT)) told_.Key(VirtualKey.Left); if (On(Hand.RT)) told_.Key(VirtualKey.Right); if (On(Hand.X)) told_.Rest(); return; }
         if (sheet is null && over is Crop cut) { if (On(Hand.LT)) cut.Key(VirtualKey.Subtract); if (On(Hand.RT)) cut.Key(VirtualKey.Add); return; }
         if (On(Hand.LT | Hand.RT)) Leaf(On(Hand.LT) ? -1 : 1);
         if (On(Hand.X) && over is null && Told(at) is { } news) { news.DropAt(at); return; }
@@ -182,6 +183,7 @@ public sealed partial class MainWindow
         if (over is null && Told(at) is not null) Hints.Fill(Signs, ([Hand.A], "Open"), ([Hand.X], "Dismiss"), ([Hand.B], Front() is null ? "Back" : "Close"));
         else if (Front() is not null) Hints.Fill(Signs, ([Hand.A], "Choose"), ([Hand.B], "Close"));
         else if (over is Theatre) Hints.Fill(Signs, ([Hand.X], "Pause"), ([Hand.LT, Hand.RT], "10 seconds"), ([Hand.B], "Close"));
+        else if (over is Story) Hints.Fill(Signs, ([Hand.A], "Choose"), ([Hand.LT, Hand.RT], "Back and on"), ([Hand.X], "Pause"), ([Hand.B], "Close"));
         else if (over is Crop) Hints.Fill(Signs, ([Hand.A], "Use it"), ([Hand.LT, Hand.RT], "Size"), ([Hand.B], "Close"));
         else if (over is not null) Hints.Fill(Signs, ([Hand.A], "Choose"), ([Hand.B], "Close"));
         else

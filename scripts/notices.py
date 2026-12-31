@@ -24,6 +24,7 @@ import prefs
 import radar
 import shelves as S
 import world as W
+import yearbook
 from core import DATA, LIBRARY, load_config, load_json, norm_title, save_json
 
 FILE = DATA / "notices.json"
@@ -199,9 +200,9 @@ def year(items, now):
     if not (now.month == 12 and now.day >= 28 or now.month == 1 and now.day <= 10):
         return
     y = now.year if now.month == 12 else now.year - 1
-    n = Counter(i["medium"] for i in items if i["medium"] in COUNTED and i["status"] == "completed" and ((i.get("dates") or {}).get("finished") or "").startswith(str(y)))
+    n = yearbook.count(items, y)
     if sum(n.values()) >= 5:
-        yield _made(f"year:{y}", "marks", None, f"Your {y}", f"You finished {_and([f'{x} {COUNTED[m][x != 1]}' for m, x in n.most_common()])}.", go="profile")
+        yield _made(f"year:{y}", "marks", None, f"Your {y}", f"You finished {_and([f'{x} {COUNTED[m][x != 1]}' for m, x in n.most_common() if m in COUNTED])}. See the whole year.", go=f"year:{y}")
 
 
 def _and(parts):

@@ -144,7 +144,7 @@ public sealed partial class MainWindow : Window
         var me = new Button { Style = Look.Of("Item"), Height = 68, Padding = new(10, 0, 10, 0), Content = head }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(me, "Your profile"); me.Click += (_, _) => { fly.Hide(); Profile(); }; list.Children.Add(me);
         list.Children.Add(new Border { Height = 1, Background = Look.Ink(0x1C), Margin = new(10, 6, 10, 6) });
         if (Updates.Now is { State: "ready" } u) One("\uE896", u.Stuck != "" ? $"Install version {u.Version}" : $"Restart for version {u.Version}", null, () => _ = u.Stuck != "" ? Updates.ByHand() : Updates.Restart());
-        One("\uE77B", "Your profile", null, Profile); One("\uE8FD", "Tier lists", null, Ranks); if (State.Online) One("\uE716", "Find a profile", null, Others); One("\uE713", "Settings", null, () => Settings("look"));
+        One("\uE77B", "Your profile", null, Profile); One("\uE787", "Your year", null, () => Year()); One("\uE8FD", "Tier lists", null, Ranks); if (State.Online) One("\uE716", "Find a profile", null, Others); One("\uE713", "Settings", null, () => Settings("look"));
         var sites = One("\uE71B", "Your sites", Left(), Sites); string? Left() => State.Bad > 0 ? State.Bad == 1 ? "1 needs a look" : $"{State.Bad} need a look" : null;
         _ = Count(); async Task Count() { await Attention(); Say_(sites, "Your sites", Left()); }
         static void Say_(Button b, string name, string? end) { if (b.Content is Grid g && g.Children.Last() is TextBlock t) { t.Text = end ?? ""; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, end is null ? name : $"{name}, {end}"); } }
@@ -157,6 +157,7 @@ public sealed partial class MainWindow : Window
     /// Profiles of other people: by name, or with the link they sent.
     public void Others() { if (view is SearchView s) s.For("profile"); else Push(() => new SearchView("", "profile")); }
     public void Ranks() => Push(() => new TiersView());
+    public void Year(int? y = null) { if (view is YearView v) v.Show(y); else Push(() => new YearView(y)); }
     public void TierList(string id) => Push(() => new TierView(id));
     public void TierFill(string id, bool board) => Push(() => new TierAddView(id, board));
     /// A tier list changed. Only its own screens care: the library is what it was.
@@ -166,7 +167,7 @@ public sealed partial class MainWindow : Window
     public void Follow(NoticeWay to)
     {
         if (to.Id is not null || to.Key is not null) Page(new Tile { Id = to.Id, Key = to.Key, Kind = to.Kind ?? "", Title = to.Title, Poster = to.Poster, Wide = to.Wide });
-        else if (to.Url is not null) Look.Browse(to.Url); else if (to.Go == "profile") Profile(); else if (to.Go is { } part && Place(part) >= 0) Go(part);
+        else if (to.Url is not null) Look.Browse(to.Url); else if (to.Go == "profile") Profile(); else if (to.Go is { } g && g.StartsWith("year")) Year(int.TryParse(g[(g.IndexOf(':') + 1)..], out var y) ? y : null); else if (to.Go is { } part && Place(part) >= 0) Go(part);
     }
     public void Settings(string part) { if (view is SettingsView s) s.Open(part); else { SettingsView.At = part; Push(() => new SettingsView(SettingsView.At)); } }
     public void Accounts() => Sites();
@@ -197,9 +198,9 @@ public sealed partial class MainWindow : Window
     async void After(UserControl last, Action then) { last.IsHitTestVisible = false; if (Look.Motion) await Task.Delay(330); last.IsHitTestVisible = true; if (view != last) then(); }
     void Mark()
     {
-        var own = view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or WalkView or NoticesView or SearchView or PickView or CoverView or OthersView or TheirsView or ListView_ { Others: true };        // these belong to no section
+        var own = view is ProfileView or YearView or TiersView or TierView or TierAddView or SettingsView or SitesView or WalkView or NoticesView or SearchView or PickView or CoverView or OthersView or TheirsView or ListView_ { Others: true };        // these belong to no section
         foreach (RadioButton t in Tabs.Children) t.IsChecked = !own && (string)t.Tag == mode;
-        Look.Show(ring, view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or WalkView or PickView); Look.Show(BellRing, view is NoticesView); SearchButton.Background = BellButton.Background = veil; SearchButton.Foreground = BellButton.Foreground = ink;
+        Look.Show(ring, view is ProfileView or YearView or TiersView or TierView or TierAddView or SettingsView or SitesView or WalkView or PickView); Look.Show(BellRing, view is NoticesView); SearchButton.Background = BellButton.Background = veil; SearchButton.Foreground = BellButton.Foreground = ink;
         var field = (view as SearchView)?.Field; if (Asking.Children.FirstOrDefault() != field) { Asking.Children.Clear(); if (field is not null) Asking.Children.Add(field); }
         Look.Show(Asking, field is not null); Look.Show(Middle, field is null); Look.Show(SearchButton, field is null); Arrange();
         Glide();
@@ -261,16 +262,18 @@ public sealed partial class MainWindow : Window
     public void Over(UserControl o)
     {
         Shut(); Sound.Stop(); under = FocusManager.GetFocusedElement(Root.XamlRoot) is Control c ? new(c) : null;
-        over = o; Above.Children.Add(o); Above.Visibility = Visibility.Visible; Reach(); Motion.FadeIn(o, 200); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (over != o) return; ((IOver)o).Land(); if (keyed) (FocusManager.GetFocusedElement(Root.XamlRoot) as Control)?.Focus(FocusState.Keyboard); });
+        over = o; Above.Children.Add(o); Above.Visibility = Visibility.Visible; Reach(); Signs_(o.RequestedTheme != ElementTheme.Light); Motion.FadeIn(o, 200); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (over != o) return; ((IOver)o).Land(); if (keyed) (FocusManager.GetFocusedElement(Root.XamlRoot) as Control)?.Focus(FocusState.Keyboard); });
     }
     public void Shut()
     {
         if (over is null) return;
-        ((IOver)over).Closing(); over = null; Above.Children.Clear(); Above.Visibility = Visibility.Collapsed; Reach(); if (under is not null && under.TryGetTarget(out var c) && c.IsLoaded) c.Focus(How); under = null;
+        ((IOver)over).Closing(); over = null; Above.Children.Clear(); Above.Visibility = Visibility.Collapsed; Reach(); Signs_(night != false); if (under is not null && under.TryGetTarget(out var c) && c.IsLoaded) c.Focus(How); under = null;
     }
     bool filled, active = true;
     /// A video asked for the whole screen, or gives it back.
     public void Full(bool on) { if (on == filled) return; filled = on; Bar.Visibility = on ? Visibility.Collapsed : Visibility.Visible; AppWindow.SetPresenter(on || whole ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped); }
+    /// Nobody can be looking at what lies over the window: it is folded away, or a box is open in front of it.
+    internal bool Away => asleep || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } || Front() is not null;
     /// Nothing is going on in front of the page.
     public bool Calm => active && over is null && !asleep && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count == 0;
 
@@ -335,8 +338,12 @@ public sealed partial class MainWindow : Window
     void Suit(bool dark)
     {
         if (night == dark) return; night = dark; Bar.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light; byte v = dark ? (byte)255 : (byte)23;
-        ink.Color = Color.FromArgb(255, v, v, dark ? v : (byte)27); veil.Color = dark ? Color.FromArgb(0x1F, 255, 255, 255) : Color.FromArgb(0x13, 20, 18, 26); ground.Color = dark ? Prefs.Dark : Prefs.Room; Glows();
-        var bar = AppWindow.TitleBar; bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = ink.Color; bar.ButtonInactiveForegroundColor = dark ? Color.FromArgb(255, 160, 160, 168) : Color.FromArgb(255, 120, 120, 128);
+        ink.Color = Color.FromArgb(255, v, v, dark ? v : (byte)27); veil.Color = dark ? Color.FromArgb(0x1F, 255, 255, 255) : Color.FromArgb(0x13, 20, 18, 26); ground.Color = dark ? Prefs.Dark : Prefs.Room; Glows(); Signs_(dark);
+    }
+    /// Minimise, maximise and close, readable on what is under them: a picture, a trailer and the year's story are dark in the light theme too.
+    void Signs_(bool dark)
+    {
+        var v = dark ? (byte)255 : (byte)23; var on = Color.FromArgb(255, v, v, dark ? v : (byte)27); var bar = AppWindow.TitleBar; bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = on; bar.ButtonInactiveForegroundColor = dark ? Color.FromArgb(255, 160, 160, 168) : Color.FromArgb(255, 120, 120, 128);
         bar.ButtonHoverBackgroundColor = Color.FromArgb(48, v, v, v); bar.ButtonPressedBackgroundColor = Color.FromArgb(80, v, v, v);
     }
     /// Your colour in the bar: behind the section you are in, and on the search while you are there.

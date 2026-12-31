@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.7.0-beta.11
+- **Your year.** A page for every year: what you finished, month by month, your best, what you played, heard and learned. It is in the menu under your picture.
+- **Play it as a story.** One thought a page over the whole window. It goes on by itself; Space, X on a controller or a held mouse button stop it, and the arrows go back and on. Every page moves in its own way. The last one is a picture you can save or copy.
+- **It counts from now on.** Most sites only know totals, so Otium writes down on your PC what grows. The more of a year it has seen, the more it can tell.
+- **Lists you brought in stay out.** If 60 films were "finished" on one day, Otium asks you before it counts them.
+- Programs on Steam such as Wallpaper Engine no longer count as hours in games.
+- Fixed: in the light theme, the window's own buttons could not be seen over pictures and trailers.
+
 ## 3.7.0-beta.10
 - **Better search without a TMDB key.** Real films that were missed are found, and most have their year now.
 - **Where the streaming names come from.** "Where to watch" and its notifications name JustWatch, which collects them.

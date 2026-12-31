@@ -191,6 +191,26 @@ public sealed partial class MainWindow
             if (Under<ItemsRepeater>(view!).SelectMany(r => r.ItemsSource as IEnumerable<Row> ?? []).SelectMany(r => r.Tiles).FirstOrDefault(t => t.Key?.StartsWith("person") == true) is { } who) { Page(who); await Task.Delay(8000); await Walk("page person", 3); }
             await Clean();
         });
+        // Your year, every page of its story, and the picture of the last one.
+        await Part("year", async () =>
+        {
+            Year(int.TryParse(Environment.GetEnvironmentVariable("EH_AUDIT_YEAR"), out var y) ? y : null); await Task.Delay(3500); await Walk("your year", 4); if (Under<Button>(view!).FirstOrDefault(b => b.Content is string s && s.StartsWith("Play") && b.Visibility == Visibility.Visible) is not { } go) { Note("broke", "year", "there is no story to play"); return; }
+            Press(go); await Task.Delay(1500); if (over is not Story told) { Note("broke", "year", "the story did not open"); return; }
+            told.Rest(true);
+            for (var i = 0; i < told.Pages; i++) { await Task.Delay(2600); await Look_($"story {i + 1}"); if (i == told.Pages - 1 && await told.Shot() is { } all) await File.WriteAllBytesAsync(Path.Combine(folder, "year card.png"), all); told.Key(Windows.System.VirtualKey.Right); }
+            await Clean();
+        });
+        // The story as it moves: a row of pictures of every change of page, once forwards and once back, and how long each page stands when it goes on by itself.
+        if (only?.Contains("film") == true) await Part("film", async () =>
+        {
+            Year(int.TryParse(Environment.GetEnvironmentVariable("EH_AUDIT_YEAR"), out var y) ? y : null); await Task.Delay(3500); if (Under<Button>(view!).FirstOrDefault(b => b.Content is string s && s.StartsWith("Play") && b.Visibility == Visibility.Visible) is not { } go) { Note("broke", "film", "there is no story to play"); return; }
+            var said = new System.Text.StringBuilder(); Press(go); await Task.Delay(100); if (over is not Story told) { Note("broke", "film", "the story did not open"); return; } told.Rest(); await Row("0");
+            for (var i = 1; i < told.Pages; i++) { await Task.Delay(1600); told.Key(Windows.System.VirtualKey.Right); await Row(i.ToString()); }
+            await Task.Delay(1500); told.Key(Windows.System.VirtualKey.Left); await Row("back"); for (var i = 0; i < 6; i++) { told.Key(Windows.System.VirtualKey.Left); await Task.Delay(90); } await Row("in a hurry");
+            told.Key(Windows.System.VirtualKey.Home); await Task.Delay(1500); told.Rest(); var from = Environment.TickCount64; var at = told.At; while (told.At < Math.Min(4, told.Pages - 1) && Environment.TickCount64 - from < 45000) { await Task.Delay(30); if (told.At != at) { said.AppendLine($"page {at + 1} stood {Environment.TickCount64 - from} ms"); from = Environment.TickCount64; at = told.At; } }
+            told.Rest(); from = Environment.TickCount64; at = told.At; await Task.Delay(9800); said.AppendLine(told.At == at ? "paused: stays" : "paused: WENT ON"); told.Key(Windows.System.VirtualKey.End); told.Rest(); await Task.Delay(1500); said.AppendLine(told.At == told.Pages - 1 ? "last page: stays" : "last page: WENT ON"); said.AppendLine("keys stand on: " + ((FocusManager.GetFocusedElement(Root.XamlRoot) as Button)?.Content ?? "nothing")); await File.WriteAllTextAsync(Path.Combine(folder, "film.txt"), said.ToString()); Shut();
+            async Task Row(string name) { var began = Environment.TickCount64; var all = new List<(long, Pic)>(); while (Environment.TickCount64 - began < 2300) { all.Add((Environment.TickCount64 - began, await Shoot())); await Task.Delay(60); } foreach (var (when, p) in all) await Save(p, $"film {name} {when:0000}"); }
+        });
         await Part("search", async () => { Push(() => new SearchView("")); await Task.Delay(1500); await Walk("search empty", 1); await Clean(); await Find("dark"); await Walk("search", 2); await Clean(); await Find("qqzzxxyy"); await Walk("search nothing", 1); await Clean(); });
         await Part("lists", async () =>
         {

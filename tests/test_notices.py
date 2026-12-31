@@ -275,7 +275,7 @@ class Told(unittest.TestCase):
         self.items = [thing(f"m{i}", "movie", "completed", dates={"finished": "2026-02-01"}) for i in range(6)] + [thing("s", "tv", "completed", dates={"finished": "2026-02-01"})]
         self.assertEqual(self.go(), [])
         self.assertEqual(self.go(days=300), ["Your 2026"])
-        self.assertEqual(self.s["list"][0]["text"], "You finished 6 films and 1 series.")
+        self.assertEqual(self.s["list"][0]["text"], "You finished 6 films and 1 series. See the whole year.")
         self.assertEqual(self.go(days=305), [])                                 # in January it is still about the old year
 
     def test_a_kind_that_is_off_and_a_section_that_is_off(self):

@@ -20,7 +20,7 @@ public sealed partial class ProfileView : UserControl, IScreen
     public ProfileView()
     {
         var all = new StackPanel(); all.Children.Add(head); all.Children.Add(body); all.Children.Add(rows); all.Children.Add(new Border { Height = 40 });
-        head.Doors.Children.Add(Look.Button("Tier lists", "Act", MainWindow.Now.Ranks)); head.Doors.Children.Add(Look.Button("Edit profile", "Act", () => MainWindow.Now.Settings("profile"))); head.Doors.Children.Add(Look.Button("Settings", "Act", () => MainWindow.Now.Settings("look")));
+        head.Doors.Children.Add(Look.Button("Your year", "Act", () => MainWindow.Now.Year())); head.Doors.Children.Add(Look.Button("Tier lists", "Act", MainWindow.Now.Ranks)); head.Doors.Children.Add(Look.Button("Edit profile", "Act", () => MainWindow.Now.Settings("profile"))); head.Doors.Children.Add(Look.Button("Settings", "Act", () => MainWindow.Now.Settings("look")));
         if (MainWindow.Now.State.Online) head.Doors.Children.Add(Look.Button("Share", "Act", () => { if (Public.Shown) Public.Copy(); else MainWindow.Now.Settings("public"); }));
         head.Painted += () => { root.Background = new SolidColorBrush(head.Ground); Moved?.Invoke(); }; head.SizeChanged += (_, _) => Moved?.Invoke();
         scroll.Content = all; root.Background = new SolidColorBrush(Ground); root.Children.Add(scroll); Content = root;

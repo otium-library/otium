@@ -51,9 +51,10 @@ public sealed partial class TierPicture : UserControl, IOver
     }
 
     /// The picture as a file in memory, as sharp as the screen shows it and at least twice as large as it is drawn.
-    internal async Task<byte[]?> Bytes()
+    internal Task<byte[]?> Bytes() => Bytes(sheet);
+    internal static async Task<byte[]?> Bytes(UIElement of)
     {
-        var t = new RenderTargetBitmap(); await t.RenderAsync(sheet); if (t.PixelWidth == 0) return null; var px = (await t.GetPixelsAsync()).ToArray();
+        var t = new RenderTargetBitmap(); await t.RenderAsync(of); if (t.PixelWidth == 0) return null; var px = (await t.GetPixelsAsync()).ToArray();
         using var s = new InMemoryRandomAccessStream(); var e = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, s); e.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)t.PixelWidth, (uint)t.PixelHeight, 96, 96, px); await e.FlushAsync();
         var all = new byte[s.Size]; s.Seek(0); using var r = s.AsStreamForRead(); await r.ReadExactlyAsync(all); return all;
     }
@@ -61,15 +62,18 @@ public sealed partial class TierPicture : UserControl, IOver
     {
         if (!ready || busy) return; busy = true; string? said; try { said = await Bytes() is { } all ? await then(all) : "The picture could not be made. Try again."; } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { said = "That did not work. Try another folder."; } busy = false; if (said is not null) Look.Put(note, said);
     }
-    Task Save() => Do(async all =>
+    Task Save() => Do(all => Save(all, name));
+    /// Asks where to. Null when nobody chose a place.
+    internal static async Task<string?> Save(byte[] all, string name)
     {
         var pick = new Microsoft.Windows.Storage.Pickers.FileSavePicker(MainWindow.Now.AppWindow.Id) { SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.PicturesLibrary, SuggestedFileName = File_(name), DefaultFileExtension = ".png" }; pick.FileTypeChoices.Add("Picture", new List<string> { ".png" });
         if (await pick.PickSaveFileAsync() is not { } f) return null; await File.WriteAllBytesAsync(f.Path, all); return "Saved";
-    });
-    Task Copy() => Do(async all =>
+    }
+    Task Copy() => Do(Copy);
+    internal static async Task<string?> Copy(byte[] all)
     {
         var s = new InMemoryRandomAccessStream(); await s.WriteAsync(all.AsBuffer()); s.Seek(0); var p = new DataPackage(); p.SetBitmap(RandomAccessStreamReference.CreateFromStream(s)); Clipboard.SetContent(p); Clipboard.Flush(); return "Copied. Paste it where you like.";
-    });
+    }
     internal static string File_(string name) { var s = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c)).Trim(' ', '.'); return s == "" ? "Tier list" : s; }
     internal bool Ready => ready;
     public void Land() { if (ready) save.Focus(MainWindow.How); }

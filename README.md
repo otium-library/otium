@@ -150,6 +150,7 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 - Add, rate, finish or plan anything with a right click, whether you have an account somewhere or not
 - Favourites and notes, and a plan of what you want to get to
 - Tier lists of your own, as many as you like: give one a name, find titles by director, genre, years and more, collect them under "Unranked", drag the covers between S and F, and save the list as a picture
+- Your year: what you finished, played, heard and learned, month by month, and as a story that plays by itself over the whole window and whose last page you can save as a picture. Otium writes down what grows on your PC, because most sites only know totals.
 - Your own order of sections, your accent colour, dark or light, and the cover you like best for any title
 
 **A real page for every title**
@@ -436,6 +437,7 @@ otium/
 | `fun.py`, `tunes.py` | The Lounge, and what kind of music an artist makes |
 | `patches.py`, `recent.py` | News of the games you follow, and your recent searches |
 | `tiers.py` | Your tier lists, and the search that fills them |
+| `yearbook.py` | Your year: what has grown and when, and the pages of its story |
 | `sift.py` | The filters of that search: who made it, genre, years, score and more |
 | `notices.py` | What is worth telling you, and when |
 | `online.py` | Your profile online: what is shown, and keeping it up to date |
@@ -458,6 +460,7 @@ The window talks to the engine over HTTP with JSON. It only listens on your own 
 | `GET /api/page` | Everything about one title |
 | `GET /api/episodes` | Seasons and episodes of a series |
 | `GET /api/tiers`, `/api/tier`, `/api/tieradd`, `/api/tierwho` | All your tier lists, one of them row by row, what can be put into it, and who is meant by a name |
+| `GET /api/year` | One year (`?y=2027`), counted, with the pages of its story |
 | `GET /api/search` | Your library first, then every catalogue |
 | `GET /api/accounts` | What is connected, and how to connect the rest |
 | `POST /api/do` | Add, rate, finish, plan or remove a title |
@@ -477,6 +480,7 @@ The installer version keeps everything in `%APPDATA%\Otium`, the Store version i
 | `data/sources/` | What each site said the last time |
 | `data/overrides.json` | Your own ratings, notes, favourites and corrections |
 | `data/tiers.json` | Your tier lists |
+| `data/years.json` | What belongs to which year |
 | `data/personal.json` | Your plans, your history and what you turned down |
 | `data/secrets/` | Sign-ins, locked by Windows |
 | `config.json` | Settings, names of accounts, and keys (locked as well) |

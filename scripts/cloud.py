@@ -37,6 +37,7 @@ import me
 import outbox
 import prefs
 import tiers
+import yearbook
 from core import CONFIG, DATA, MANUAL, OVERRIDES, SOURCES, UNSURE, VERSION, build_library, load_config, load_json, load_side, make_item, patient, save_json, stable_id
 
 OWN = load_side(Path(__file__).with_name("google-app.json"), {}) or {}          # Otium's registration at Google. Never in the public code (Google's rule): native/google_app.py puts it here, the installer brings it along.
@@ -320,6 +321,8 @@ def flat():
         put_({k: v for k, v in one.items() if k != "in"}, _ms(one.get("at")), "n", lid)
         for ref, e in one["in"].items():
             put_(e, _ms(e.get("at")), "r", lid, ref)
+    for (what, letter, day), v, at in yearbook.entries():
+        put_(v, _ms(at) if at else 0, "y", what, letter, day)
     cfg = load_config()
     for k, v in ((cfg.get("look") or {}).items() if isinstance(cfg.get("look"), dict) else ()):
         put_(v, 0, "l", k)
@@ -454,6 +457,8 @@ def write(entries, now):
             if lid in lists and tiers.whole(e):
                 lists[lid]["in"][ref] = e
         _keep(tiers.FILE, {"lists": lists}, {"lists": tiers.load()})
+    if "y" in diff:
+        yearbook.take({tuple(k.rsplit("\t", 2)): v for k, v in (parts.get("y") or {}).items() if k.count("\t") >= 2})
     if diff & {"l", "w", "t"}:
         cfg = load_json(CONFIG, {}) or {}
         prefs.set_look(parts.get("l") or {})(cfg)               # these take only values they know

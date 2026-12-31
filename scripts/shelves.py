@@ -180,6 +180,11 @@ def _hours(i):
 APPS = re.compile(r"^(?:wallpaper engine|discord|spotify|twinmotion|unreal engine|opera gx|n0va desktop|rpg maker|game ?maker|soundpad|3dmark|steamvr|blender|krita|aseprite|obs studio|lossless scaling|borderless gaming)\b", re.I)
 
 
+def tool(i):
+    """Wallpaper Engine and the like: Steam counts hours for them too, but nobody played them."""
+    return i["medium"] == "game" and bool(APPS.match(i["title"]))
+
+
 def playable(i):
     """Epic files apps, gift packs and outfits under games as well. They stay in the full list, but nobody wants one of them suggested for tonight."""
     return i["medium"] != "game" or bool(_hours(i) or i.get("rating") or i["status"] == "planned" or ((i.get("genres") or i.get("year") or i.get("ids")) and not APPS.match(i["title"])))
