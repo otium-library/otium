@@ -1,0 +1,25 @@
+# Otium
+
+> Otium is a free, open-source app for Windows 10 and 11 that keeps everything somebody watches, plays, reads and hears in one library: films, series, anime, games, manga, books and music. It reads the lists people already have on Letterboxd, IMDb, Simkl, AniList, MyAnimeList, Steam, Epic Games, Spotify and Duolingo. In the Microsoft Store it is called Otium Library.
+
+It is not the browser-based book tracker that is also called Otium. That is a different product by other people.
+
+## Facts
+
+- Price: free. No ads, no paid extras, no tracking. MIT licence.
+- System: 64-bit Windows 10 or 11.
+- Account: none needed. Online sync is optional and uses the person's own Google Drive.
+- Data: the library is a folder on the person's own PC.
+- Changes go back to Simkl, AniList and MyAnimeList by themselves once switched on. Letterboxd takes a file that Otium makes. IMDb takes no changes, so Otium opens the right pages. Otium never deletes anything on another site.
+- It is a library, not a player: it shows trailers and opens the service that has the title.
+
+## Pages
+
+- [Home](https://otium-library.vercel.app/): what it does, with working pieces of the app
+- [Download](https://otium-library.vercel.app/download): Microsoft Store, installer and beta
+- [Letterboxd, IMDb and Simkl in one library](https://otium-library.vercel.app/guides/films)
+- [MyAnimeList and AniList together](https://otium-library.vercel.app/guides/anime)
+- [Steam and Epic games in one library](https://otium-library.vercel.app/guides/games)
+- [Microsoft Store](https://apps.microsoft.com/detail/9P35J2MG8DQH)
+- [Code](https://github.com/otium-library/otium)
+- [Privacy policy](https://github.com/otium-library/otium/blob/main/docs/PRIVACY.md)

@@ -61,7 +61,7 @@ summary{display:flex;justify-content:space-between;gap:24px;align-items:center;c
 details p{color:#d8d5cf;padding-bottom:22px}details p+p{margin-top:-8px}
 
 footer{margin-top:var(--gap);border-top:1px solid var(--line);padding-block:44px 60px;font-size:16px}
-footer .in{display:grid;gap:26px}footer nav{display:flex;flex-wrap:wrap;gap:8px 30px}footer nav a{padding:6px 0}.fine{font-size:14.5px;color:var(--soft);max-width:85ch}
+footer .in{display:grid;gap:26px}footer nav{display:flex;flex-wrap:wrap;gap:8px 30px}footer nav a{padding:6px 0}footer nav span{padding:6px 0;color:var(--soft)}.fine{font-size:14.5px;color:var(--soft);max-width:85ch}
 
 @media(max-width:1000px) and (min-width:641px){.sun{width:32vw;bottom:calc(100% - 16vw)}.stage{margin-top:18vw}}
 @media(max-width:900px){

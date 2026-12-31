@@ -24,7 +24,7 @@ class Page(HTMLParser):
 
 
 class Site(unittest.TestCase):
-    PAGES = ("index.html", "rules.html", "download.html")
+    PAGES = ("index.html", "rules.html", "download.html", "guides/films.html", "guides/anime.html", "guides/games.html")
 
     def test_what_a_page_loads_is_in_the_folder(self):
         for name in self.PAGES:
@@ -61,17 +61,30 @@ class Site(unittest.TestCase):
             p = Page(name)
             for a in (a["href"] for t, a in p.tags if t == "a"):
                 page, _, part = a.partition("#")
-                self.assertTrue(a in ("/rules", "/get", "/get/beta") or page in ids and (not part or part in ids[page]) or a[0] == "#" and a[1:] in p.ids or a.startswith(("https://github.com/otium-library/otium", "https://apps.microsoft.com/detail/9P35J2MG8DQH", "https://www.tvmaze.com")), a)
+                self.assertTrue(a in ("/rules", "/get", "/get/beta", "/guides/films", "/guides/anime", "/guides/games") or page in ids and (not part or part in ids[page]) or a[0] == "#" and a[1:] in p.ids or a.startswith(("https://github.com/otium-library/otium", "https://apps.microsoft.com/detail/9P35J2MG8DQH", "https://www.tvmaze.com")), a)
 
     def test_everything_to_press_has_a_name(self):
         for name, words in re.findall(r"<button([^>]*)>(.*?)</button>", Page("index.html").text, re.S):
             self.assertTrue("aria-label=" in name or re.sub(r"<[^>]+>", "", words).strip(), name)
 
     def test_the_facts_for_search_engines(self):
-        d = json.loads(re.search(r'ld\+json">(.*?)</script>', Page("index.html").text, re.S)[1])
-        self.assertEqual((d["name"], d["offers"]["price"]), ("Otium", "0"))
+        read = lambda name: {x["@type"]: x for x in json.loads(re.search(r'ld\+json">(.*?)</script>', Page(name).text, re.S)[1])["@graph"]}      # noqa: E731
+        d, bare = read("index.html"), lambda t: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", t)).strip()                                       # noqa: E731
+        self.assertEqual((d["WebSite"]["name"], d["SoftwareApplication"]["name"], d["SoftwareApplication"]["offers"]["price"]), ("Otium", "Otium", "0"))
+        shown = [(bare(q), bare(a)) for q, a in re.findall(r"<details><summary>(.*?)</summary>(.*?)</details>", Page("index.html").text, re.S)]
+        self.assertEqual([(q["name"], q["acceptedAnswer"]["text"]) for q in d["FAQPage"]["mainEntity"]], shown)                                # the same words as on the page
+        for name in self.PAGES[3:]:
+            text = Page(name).text
+            self.assertEqual(read(name)["TechArticle"]["headline"], bare(re.search(r"<h1>(.*?)</h1>", text)[1]))
+        asked = [re.sub(r"https://otium-library\.vercel\.app", "", u) for u in re.findall(r"<loc>(.*?)</loc>", (AT / "sitemap.xml").read_text(encoding="utf-8"))]
+        self.assertEqual(len(asked), len(self.PAGES))
+        for name in ("index.html", "download.html", *self.PAGES[3:]):
+            text = Page(name).text
+            self.assertIn(re.search(r'rel="canonical" href="https://otium-library\.vercel\.app([^"]*)"', text)[1], asked)
+            self.assertLessEqual(len(re.search(r"<title>(.*?)</title>", text)[1]), 72, name)
+            self.assertLessEqual(len(re.search(r'name="description" content="(.*?)"', text)[1]), 165, name)
         rules = json.loads((AT / "vercel.json").read_text(encoding="utf-8"))
-        self.assertEqual({h["source"] for h in rules["headers"]}, {"/", "/rules", "/download", r"/look/(.*)\.(webp|jpg|svg|woff2|ttf)"})
+        self.assertEqual({h["source"] for h in rules["headers"]}, {"/", "/rules", "/guides/(.*)", "/download", r"/look/(.*)\.(webp|jpg|svg|woff2|ttf)"})
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")

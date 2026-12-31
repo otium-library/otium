@@ -1,0 +1,11 @@
+/* The guides: a page to read, with the steps as its spine. */
+.guide .head{display:grid;gap:26px;padding-top:clamp(48px,7vw,104px)}.guide h1{max-width:12.5em;font-size:clamp(46px,6.4vw,84px)}.guide .lead{max-width:34em;color:#d8d5cf}
+.steps{counter-reset:s;margin-top:clamp(56px,7vw,96px)}
+.steps li{counter-increment:s;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr) minmax(0,7fr);gap:10px clamp(20px,3vw,48px);align-items:start;padding:clamp(28px,3vw,40px) 0;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);font:600 clamp(56px,6vw,84px)/.8 Poster,"Arial Narrow",sans-serif;color:var(--sun)}
+.steps h3{font:600 clamp(28px,2.7vw,36px)/1.1 Poster,"Arial Narrow",sans-serif;text-wrap:balance}.steps div{display:grid;gap:14px}.steps b{font-weight:600}
+.gets{display:grid;gap:26px}.day .sites{margin-top:18px}.day .sites :is(th,td){border-color:#17151c33}.day .sites thead th{color:#5b5750}
+.qa{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,5vw,80px)}.qa>div{display:grid;gap:34px}.qa p{margin-top:8px;color:#d8d5cf}
+.on{display:grid;justify-items:start;gap:12px;margin-top:clamp(64px,8vw,112px)}.on p{margin-top:28px;color:var(--soft)}.on nav{display:grid;gap:8px;font-size:20px}
+@media(max-width:900px){.qa{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.steps li{grid-template-columns:52px minmax(0,1fr)}.steps li>div{grid-column:2}.day .sites tbody td::before{color:#5b5750}.day .sites tbody tr{border-color:#17151c33}.on .go{width:100%}}

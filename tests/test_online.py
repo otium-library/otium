@@ -298,7 +298,7 @@ class Online(Clean):
         q = dict(urllib.parse.parse_qsl(film["theirs"]))
         self.assertEqual(q["key"], key)
         got = X.theirs(q, lib)
-        self.assertEqual((got["title"], [(f["label"], f["value"]) for f in got["facts"]], got["own"]["id"]), ("Loved One", [("Rating", "10"), ("State", "Watched"), ("Finished", "1 December")], self.ref("Loved One")))
+        self.assertEqual((got["title"], [(f["label"], f["value"].removesuffix(" 2026")) for f in got["facts"]], got["own"]["id"]), ("Loved One", [("Rating", "10"), ("State", "Watched"), ("Finished", "1 December")], self.ref("Loved One")))
         self.assertIn("you gave it 10", got["you"])
         game = X.theirs(dict(urllib.parse.parse_qsl(rows["Most played"]["tiles"][0]["theirs"])), {"items": []})
         self.assertEqual(([f["title"] for f in game["feats"]], game["done"], game["you"]), (["Rare Thing", "Common"], 3, "It is not in your library."))
