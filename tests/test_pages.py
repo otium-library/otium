@@ -341,6 +341,56 @@ class Pages(unittest.TestCase):
         with mock.patch.object(lookup, "_wiki", side_effect=RuntimeError):
             self.assertEqual(lookup.title("wiki-5", None)["card"]["title"], "new")
 
+    def test_a_page_comes_in_parts_and_everybody_waits_for_the_same_reading(self):
+        go, times = threading.Event(), []
+
+        def slow(n):
+            times.append(n)
+            lookup.early({"card": {"title": "first"}, "facts": [("Year", 1999), ("Empty", None)]})
+            go.wait(10)
+            return {"card": {"title": "whole"}, "facts": []}
+        with mock.patch.object(lookup, "_wiki", side_effect=slow):
+            one = lookup.title("wiki-61", None, 0)
+            self.assertEqual((one["card"]["title"], one["more"], one["facts"]), ("first", 1, [["Year", "1999"]]))
+            one["card"]["title"] = "changed by whoever got it"
+            self.assertEqual(lookup.title("wiki-61", None, 0)["card"]["title"], "first")
+            self.assertFalse((lookup.DETAILS / "wiki-61.json").exists())         # half a page is never kept
+            got = []
+            rest = [threading.Thread(target=lambda s=s: got.append(lookup.title("wiki-61", None, s))) for s in (1, None)]
+            [r.start() for r in rest]
+            go.set()
+            [r.join(10) for r in rest]
+        self.assertEqual([(g["card"]["title"], g.get("more")) for g in got], [("whole", None)] * 2)
+        self.assertEqual(times, ["61"])
+        self.assertFalse(lookup.RUNNING)
+
+    def test_a_page_that_breaks_half_way_says_so_and_can_be_asked_again(self):
+        def breaks(n):
+            lookup.early({"card": {"title": "first"}, "facts": []})
+            raise RuntimeError("away")
+        with mock.patch.object(lookup, "_wiki", side_effect=breaks):
+            with self.assertRaises(RuntimeError):
+                lookup.title("wiki-62", None)
+        with mock.patch.object(lookup, "_wiki", return_value={"card": {"title": "new"}, "facts": []}):
+            self.assertEqual(lookup.title("wiki-62", None, 0)["card"]["title"], "new")
+
+    def test_relations_without_names_do_not_break_the_first_part_of_an_anime(self):
+        m = {"id": 7, "title": {"romaji": "Seven"}, "type": "ANIME", "studios": {"nodes": []}, "relations": {"edges": [{"relationType": "PREQUEL", "node": {"id": 6}}]}}
+        self.assertEqual(lookup._anilist_page("7", m, None, None, False)["related"], [])
+
+    def test_resting_on_a_cover_reads_its_page_but_never_too_many(self):
+        self.addCleanup(pages.ASKED.clear)
+        pages.ASKED.clear()
+        with mock.patch.object(lookup, "begin") as begin:
+            said = [pages.ready({"key": f"anilist-{n}"})["ok"] for n in range(900, 906)] + [pages.ready({"key": f"wiki-{n}"})["ok"] for n in range(900, 910)]
+            self.assertEqual((said.count(True), said[:6]), (12, [True] * 4 + [False] * 2))
+            self.assertEqual(begin.call_count, 12)
+            pages.ASKED.clear()
+            core.save_json(lookup.DETAILS / "wiki-63.json", {"at": 9e12, "form": lookup.FORM, "card": {}})
+            self.assertFalse(pages.ready({"key": "wiki-63"})["ok"])              # it is here already
+            self.assertFalse(pages.ready({"key": "nonsense"})["ok"])
+            self.assertFalse(pages.ready({})["ok"])
+
     def test_the_general_lists_keep_what_you_have_and_tick_it(self):
         card = {"medium": "movie", "year": 2001, "poster": "https://p", "source": "TMDB", "genres": [], "score": 8.0}
         cards = [{**card, "key": f"tmdb-movie-{n}", "title": f"Film {n}", "ids": {"tmdb": str(n)}} for n in range(1, 13)]

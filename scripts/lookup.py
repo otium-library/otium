@@ -1,6 +1,7 @@
 """The full page for any title, in the library or not."""
 from __future__ import annotations
 
+import copy
 import re
 import threading
 import time
@@ -115,13 +116,44 @@ def _quiet(fn, *a, **k):
         return None
 
 
+class Job:
+    """A page that is being read. What is known of it is handed out as it comes in: `draft` is the newest state, `n` counts them."""
+    def __init__(self):
+        self.turn, self.n, self.draft, self.page, self.error, self.done = threading.Condition(), 0, None, None, None, False
+
+
+RUNNING: dict = {}                    # key -> Job
+GATE = threading.Lock()
+MINE = threading.local()
+
+
+def early(d):
+    """Called while a page is read: this much is certain, so nobody has to wait for the rest. The slowest site must never hold up the others."""
+    job = getattr(MINE, "job", None)
+    if job:
+        d = _tidy(copy.deepcopy(d))
+        with job.turn:
+            job.draft, job.n = d, job.n + 1
+            job.turn.notify_all()
+
+
+def _now(f):
+    """What a question has brought so far: nothing yet, when it is still on its way."""
+    return f.result() if f and f.done() else None
+
+
 def _screen(kind, tid, key):
     more = "aggregate_credits,content_ratings" if kind == "tv" else "credits,release_dates"
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(3) as pool:
         votes = pool.submit(_quiet, simkl_scores, kind, tmdb=tid)
         d = W.tmdb_get(f"{kind}/{tid}", key, append_to_response=f"videos,watch/providers,recommendations,external_ids,images,reviews,keywords,{more}", include_image_language="en,null")
-        whole = _quiet(W.tmdb_get, f"collection/{d['belongs_to_collection']['id']}", key) if d.get("belongs_to_collection") else None
-        votes = votes.result() or []
+        whole = pool.submit(_quiet, W.tmdb_get, f"collection/{d['belongs_to_collection']['id']}", key) if d.get("belongs_to_collection") else None
+        if whole or not votes.done():
+            early(_screen_page(kind, d, _now(votes) or [], None))
+        return _screen_page(kind, d, votes.result() or [], whole.result() if whole else None)
+
+
+def _screen_page(kind, d, votes, whole):
     c = W.tmdb_card(d, kind)
     if kind == "tv":                             # a series that still runs has no last episode to finish it with
         c["eps"] = d.get("number_of_episodes") if d.get("status") in ("Ended", "Canceled") else None
@@ -186,25 +218,34 @@ def _anilist(aid):
         near = pool.submit(_quiet, ask, "relations{edges{relationType node{%s}}} recommendations(sort:RATING_DESC,perPage:18){nodes{mediaRecommendation{%s}}}" % (W.AL_F, W.AL_F))
         m = ask(W.AL_F + """ status volumes source trailer{id site} studios(isMain:true){nodes{name}} externalLinks{site url type} rankings{rank type context allTime} tags{name rank isMediaSpoiler isAdult}
             reviews(sort:RATING_DESC,perPage:8){nodes{summary score siteUrl user{name}}} streamingEpisodes{title thumbnail}""")
-        none = {"staff": {"edges": []}, "characters": {"edges": []}, "relations": {"edges": []}, "recommendations": {"nodes": []}}
-        m = {**none, **m, **(people.result() or {}), **(near.result() or {})}
+        if not people.done() or not near.done():
+            early(_anilist_page(aid, m, _now(people), _now(near), False))
+        people, near = people.result(), near.result()
+    if not m.get("bannerImage"):
+        early(_anilist_page(aid, m, people, near, False))
+    return _anilist_page(aid, m, people, near, True)
+
+
+def _anilist_page(aid, m, people, near, whole):
+    none = {"staff": {"edges": []}, "characters": {"edges": []}, "relations": {"edges": []}, "recommendations": {"nodes": []}}
+    m = {**none, **m, **(people or {}), **(near or {})}
     c = W.al_card(m)
     manga = c["medium"] == "manga"
     by = ", ".join(n["name"] for n in m["studios"]["nodes"]) if not manga else ", ".join(e["node"]["name"]["full"] for e in m["staff"]["edges"][:2])
     c.update(overview=re.sub(r"\n{3,}", "\n\n", re.sub(r"<[^>]+>", "", m.get("description") or "")).strip(), creator=by or None)
     rel = []
-    for e in m["relations"]["edges"]:
+    for e in ((near or {}).get("relations") or {}).get("edges") or []:         # the ones in the main answer have no names
         x = W.al_card(e["node"]) if e["relationType"] in REL else None
         if x and x["poster"]:
             rel.append({**x, "rel": REL[e["relationType"]]})
-    part = not people.result() or not near.result()
+    part = not people or not near
     rel.sort(key=lambda x: (list(REL.values()).index(x["rel"]) > 2, x.get("year") or 9999))
     links = [(x["site"], x["url"]) for x in m.get("externalLinks") or [] if x.get("type") == "STREAMING"]
     tr = m.get("trailer") or {}
     tube = tr.get("id") if tr.get("site") == "youtube" else None
     cast = m["characters"]["edges"]
     pics = [{"s": e["thumbnail"], "l": e["thumbnail"]} for e in m.get("streamingEpisodes") or [] if (e.get("thumbnail") or "").startswith("https")][:18]
-    if not c["bd"]:                             # behind the page: Kitsu's picture, or that of the season before it, or the trailer
+    if not c["bd"] and whole:                   # behind the page: Kitsu's picture, or that of the season before it, or the trailer
         import episodes
         c["bd"] = _quiet(episodes.banner, aid, c["medium"]) or next((x["bd"] for x in rel if x.get("bd") and x["rel"] in SAME), None) or (f"https://i.ytimg.com/vi/{tube}/maxresdefault.jpg" if tube else None)
     banner = [x for x in ((m.get("bannerImage"), 1900, 400),) if x[0]]
@@ -237,16 +278,15 @@ def _needs(htm):
 
 
 def _steam(app):
-    pool_ = ThreadPoolExecutor(1)               # how long it takes, and the critics: worth a few seconds, never the page
+    pool_ = ThreadPoolExecutor(2)               # how long it takes, and the critics: worth a few seconds, never the page
     more = pool_.submit(igdb.find, 6, steam=app)
+    page = pool_.submit(W._get, f"https://store.steampowered.com/api/appdetails?appids={app}&cc=us&l=en")
     pool_.shutdown(wait=False)
     x = W.steam_items([app])
     c = W.steam_card({**x[0], "type": 0}) if x else None
     if not c:
         raise ValueError("Steam has no page for this game")
-    if art.weak(c["poster"]):                   # the shop has no tall cover: somebody else may
-        c["poster"] = art.one({"id": c["key"], "medium": "game", "title": c["title"], "year": c["year"], "ids": c["ids"], "extra": {}}) or c["poster"]
-    d = ((W._get(f"https://store.steampowered.com/api/appdetails?appids={app}&cc=us&l=en") or {}).get(str(app)) or {}).get("data") or {}
+    d = ((page.result() or {}).get(str(app)) or {}).get("data") or {}
     c["overview"] = d.get("short_description") or c["overview"]
     like = []
     tags = [t for t in c.get("labels", []) if t not in ("Singleplayer", "Multiplayer", "Indie", "Action", "Adventure", "Great Soundtrack")][:2]
@@ -254,11 +294,19 @@ def _steam(app):
     if tags:                                    # same rare tags, from the pool that is already on disk
         mine = set(c.get("labels", []))
         like = sorted((g for g in pool.values() if g["key"] != c["key"]), key=lambda g: (-len(mine & set(g.get("labels", []))), -(g.get("score") or 0)))[:14]
+    if not more.done() or d.get("dlc") or art.weak(c["poster"]):
+        early(_steam_page(app, c, d, like, [], _now(more) or {}))
+    if art.weak(c["poster"]):                   # the shop has no tall cover: somebody else may
+        c["poster"] = art.one({"id": c["key"], "medium": "game", "title": c["title"], "year": c["year"], "ids": c["ids"], "extra": {}}) or c["poster"]
     extra = [y for y in (W.steam_card({**z, "type": 0}) for z in (_quiet(W.steam_items, d["dlc"][:24]) or [])) if y and y["poster"]] if d.get("dlc") else []
+    return _steam_page(app, c, d, like, extra, more.result() or {})
+
+
+def _steam_page(app, c, d, like, extra, g):
     ach = d.get("achievements") or {}
     need = d.get("pc_requirements") if isinstance(d.get("pc_requirements"), dict) else {}
     films = [{"title": v.get("name") or "Trailer", "sub": "Trailer", "img": v.get("thumbnail"), "stream": (v.get("hls_h264") or (v.get("mp4") or {}).get("max") or "").replace("http://", "https://")} for v in d.get("movies") or []]
-    crit, g = d.get("metacritic") or {}, more.result() or {}
+    crit = d.get("metacritic") or {}
     return {"card": c, "videos": [v for v in films if v["stream"]][:12], "shots": [{"s": s["path_thumbnail"], "l": s["path_full"], "w": 1920, "h": 1080} for s in (d.get("screenshots") or [])[:24]],
             "bits": [(f"{c.get('price')}, {c['off']}% off" if c.get("off") else c.get("price"))], "app": str(app),
             "scores": ([{"label": "Steam", "value": f"{int(c['score'] * 10)}%", "sub": f"{c['votes']:,} reviews"}] if c.get("score") else []) + ([{"label": "Metacritic", "value": str(crit["score"]), "sub": "critics", "url": crit.get("url")}] if crit.get("score") else [s for s in igdb.scores(g) if s["label"] == "Critics"]),
@@ -289,15 +337,19 @@ def _book(wid):
     c["overview"] = re.split(r"\n-{3,}|\(\[source", (desc.get("value") if isinstance(desc, dict) else desc) or "")[0].strip() or None
     author = (rows[0].get("author_name") or [None])[0]
     ids = [a["author"]["key"].rsplit("/", 1)[-1] for a in d.get("authors") or [] if (a.get("author") or {}).get("key")][:3]
-    more = _quiet(W._get, "https://openlibrary.org/search.json?" + _q(author=author, sort="rating", limit=20, fields=W.OL_F)) if author else {}
     covers = list(dict.fromkeys([x for x in d.get("covers") or [] if x and x > 0] + [e["covers"][0] for e in prints if (e.get("covers") or [0])[0] and e["covers"][0] > 0]))
     first = d.get("first_sentence")
     said = (first.get("value") if isinstance(first, dict) else first) or next((e["excerpt"] for e in d.get("excerpts") or [] if isinstance(e.get("excerpt"), str) and 20 < len(e["excerpt"]) < 180), None)
-    return {"card": c, "tagline": f"\u201c{said.strip()}\u201d" if said else None, "bits": [f"{c['pages']} pages" if c.get("pages") else None], "cast": [a for a in (_quiet(_author, i) for i in ids) if a and a["name"]],
+    out = {"card": c, "tagline": f"\u201c{said.strip()}\u201d" if said else None, "bits": [f"{c['pages']} pages" if c.get("pages") else None], "cast": [],
             "scores": [{"label": "Open Library", "value": f"{c['score'] / 2:.1f}", "sub": f"{c['votes']:,} readers, of 5"}] if c.get("score") else [],
             "facts": [("By", c.get("creator")), ("First published", c.get("year")), ("Pages", c.get("pages")), ("Editions", len(prints) if len(prints) > 1 else None), ("Set in", ", ".join((d.get("subject_places") or [])[:3])), ("About", ", ".join([p for p in d.get("subject_people") or [] if len(p) < 30][:4]))],
-            "posters": [{"s": f"https://covers.openlibrary.org/b/id/{i}-M.jpg", "l": f"https://covers.openlibrary.org/b/id/{i}-L.jpg"} for i in covers[:24]], "posters_title": "Covers over the years",
-            "similar": [x for x in (W.ol_card(b) for b in (more or {}).get("docs") or []) if x and x["key"] != c["key"]], "similar_title": f"More by {author}" if author else None}
+            "posters": [{"s": f"https://covers.openlibrary.org/b/id/{i}-M.jpg", "l": f"https://covers.openlibrary.org/b/id/{i}-L.jpg"} for i in covers[:24]], "posters_title": "Covers over the years"}
+    early(out)
+    with ThreadPoolExecutor(4) as pool:
+        more = pool.submit(_quiet, W._get, "https://openlibrary.org/search.json?" + _q(author=author, sort="rating", limit=20, fields=W.OL_F)) if author else None
+        faces = list(pool.map(lambda i: _quiet(_author, i), ids))
+        more = (more.result() if more else None) or {}
+    return {**out, "cast": [a for a in faces if a and a["name"]], "similar": [x for x in (W.ol_card(b) for b in more.get("docs") or []) if x and x["key"] != c["key"]], "similar_title": f"More by {author}" if author else None}
 
 
 def _apple(bid):
@@ -307,10 +359,11 @@ def _apple(bid):
         raise ValueError("Apple Books has no page for this book")
     text = re.sub(r"<br\s*/?>|</p>", "\n", x.get("description") or "")
     c["overview"] = re.sub(r"\n{3,}", "\n\n", W.html.unescape(re.sub(r"<[^>]+>", "", text))).strip()
-    more = W._get(f"https://itunes.apple.com/lookup?id={x['artistId']}&entity=ebook&limit=24").get("results") or [] if x.get("artistId") else []
-    return {"card": c, "scores": [{"label": "Apple Books", "value": f"{x['averageUserRating']:.1f}", "sub": f"{x['userRatingCount']:,} readers, of 5"}] if x.get("averageUserRating") else [],
-            "facts": [("By", c["creator"]), ("Released", _day((x.get("releaseDate") or "")[:10])), ("Price", x.get("formattedPrice"))],
-            "similar": [y for y in (W.apple_card(b) for b in more) if y and y["key"] != c["key"] and y["poster"]], "similar_title": f"More by {c['creator']}"}
+    out = {"card": c, "scores": [{"label": "Apple Books", "value": f"{x['averageUserRating']:.1f}", "sub": f"{x['userRatingCount']:,} readers, of 5"}] if x.get("averageUserRating") else [],
+            "facts": [("By", c["creator"]), ("Released", _day((x.get("releaseDate") or "")[:10])), ("Price", x.get("formattedPrice"))]}
+    early(out)
+    more = (_quiet(W._get, f"https://itunes.apple.com/lookup?id={x['artistId']}&entity=ebook&limit=24") or {}).get("results") or [] if x.get("artistId") else []
+    return {**out, "similar": [y for y in (W.apple_card(b) for b in more) if y and y["key"] != c["key"] and y["poster"]], "similar_title": f"More by {c['creator']}"}
 
 
 def tracks(rows, own=True):
@@ -333,10 +386,12 @@ def _song(tid):
         return W.dz_card(rows[0], fans=x.get("nb_fan")) if rows else None
     c["year"] = int(t["release_date"][:4]) if (t.get("release_date") or "")[:4].isdigit() else None
     length = f"{t['duration'] // 60}:{t['duration'] % 60:02d}"
-    return {"card": c, "tracks": tracks((album.get("tracks") or {}).get("data") or []), "tracks_title": f"On {album.get('title') or 'the album'}", "top": tracks(top), "top_title": f"Most played by {a.get('name') or c['creator']}", "bits": [length],
+    out = {"card": c, "tracks": tracks((album.get("tracks") or {}).get("data") or []), "tracks_title": f"On {album.get('title') or 'the album'}", "top": tracks(top), "top_title": f"Most played by {a.get('name') or c['creator']}", "bits": [length],
             "cast": [{"name": x["name"], "as": f"{x['nb_fan']:,} listeners" if x.get("nb_fan") else "Artist", "img": x.get("picture_big") or x.get("picture_medium"), "key": f"person-deezer-{x['id']}"} for x in [a or t["artist"]] + [y for y in t.get("contributors") or [] if y["id"] != aid] + near if x.get("name")],
             "facts": [("Artist", c["creator"]), ("Album", c.get("album")), ("Released", _day(t.get("release_date"))), ("Label", album.get("label")), ("Length", length), ("Tempo", f"{t['bpm']:.0f} beats a minute" if (t.get("bpm") or 0) > 30 else None)],
-            "albums": albums(all_), "similar": W._pmap(first, near[:12], 6), "similar_title": "Artists near this one"}
+            "albums": albums(all_)}
+    early(out)
+    return {**out, "similar": W._pmap(first, near[:12], 12), "similar_title": "Artists near this one"}
 
 
 def albums(rows):
@@ -387,8 +442,13 @@ def _simkl(kind, sid):
     if not c:
         raise ValueError("Simkl has no page for this title")
     ids = d.get("ids") or {}
-    m = _quiet(lambda: _maze(catalog.maze_show(imdb=ids.get("imdb"), tvdb=ids.get("tvdb")))) if kind == "tv" else None
-    m = m or {}
+    if kind == "tv":                            # cast and pictures come from another site, and take three times as long
+        early(_simkl_page(kind, d, copy.deepcopy(c), {}))
+        return _simkl_page(kind, d, c, _quiet(lambda: _maze(catalog.maze_show(imdb=ids.get("imdb"), tvdb=ids.get("tvdb")))) or {})
+    return _simkl_page(kind, d, c, {})
+
+
+def _simkl_page(kind, d, c, m):
     c["overview"] = d.get("overview")
     c["bd"] = c.get("bd") or m.pop("back", None)
     tubes = [t for t in d.get("trailers") or [] if t.get("youtube")]
@@ -434,17 +494,61 @@ def preview(tid):
 KEY = re.compile(r"^((?:tmdb|simkl)-(?:movie|tv)|maze-tv|anilist|steam|ol|apple|deezer|wiki|igdb)-([A-Za-z0-9]+)$")
 
 
-def title(key, tmdb_key):
+def _kept(key):
+    old = load_json(DETAILS / f"{key}.json", None)
+    return old, bool(old and time.time() - old["at"] < ((30 if key.startswith("wiki-") else 120) if old.get("part") else KEEP) and old.get("form") == FORM)
+
+
+def begin(key, tmdb_key):
+    """Start reading a page, or join whoever is reading it already."""
+    with GATE:
+        job = RUNNING.get(key)
+        if job:
+            return job
+        job = RUNNING[key] = Job()
+
+    def work():
+        MINE.job = job
+        try:
+            page, error = _read(key, tmdb_key), None
+        except Exception as e:
+            page, error = None, e
+        with GATE:
+            RUNNING.pop(key, None)
+        with job.turn:
+            job.page, job.error, job.done = page, error, True
+            job.turn.notify_all()
+    threading.Thread(target=work, daemon=True).start()
+    return job
+
+
+def title(key, tmdb_key, seen=None):
+    """The page of a title. With `seen` it does not wait for the last site: whatever is newer than state number `seen` comes at once, with its own number under "more"."""
     m = KEY.match(key or "")
     if not m:
         raise ValueError("unknown title")
-    path = DETAILS / f"{key}.json"
-    old = load_json(path, None)
-    if old and time.time() - old["at"] < ((30 if key.startswith("wiki-") else 120) if old.get("part") else KEEP) and old.get("form") == FORM:
+    old, fresh = _kept(key)
+    if fresh:
         return old
-    site, n = m.groups()
-    if site.startswith("tmdb") and not tmdb_key:
+    if key.startswith("tmdb") and not tmdb_key:
         raise ValueError("this page needs a free TMDB key (Accounts)")
+    job = begin(key, tmdb_key)
+    with job.turn:
+        job.turn.wait_for(lambda: job.done or seen is not None and job.n > seen)
+        if job.done and job.error:
+            raise job.error
+        return job.page if job.done else {**copy.deepcopy(job.draft), "more": job.n}
+
+
+def _tidy(d):
+    d["facts"] = [[a, str(b)] for a, b in d.get("facts") or [] if b]
+    d["bits"] = [str(b) for b in d.get("bits") or [] if b]
+    return d
+
+
+def _read(key, tmdb_key):
+    path, old = DETAILS / f"{key}.json", _kept(key)[0]
+    site, n = KEY.match(key).groups()
     try:
         d = {"tmdb-movie": lambda: _screen("movie", n, tmdb_key), "tmdb-tv": lambda: _screen("tv", n, tmdb_key), "anilist": lambda: _anilist(n), "steam": lambda: _steam(n), "ol": lambda: _book(n), "apple": lambda: _apple(n),
              "deezer": lambda: _song(n), "simkl-movie": lambda: _simkl("movie", n), "simkl-tv": lambda: _simkl("tv", n), "wiki": lambda: _wiki(n), "igdb": lambda: _igdb(n), "maze-tv": lambda: _series(n)}[site]()
@@ -452,8 +556,7 @@ def title(key, tmdb_key):
         if old:                                 # offline: yesterday's page beats an error
             return old
         raise
-    d["facts"] = [[a, str(b)] for a, b in d["facts"] if b]
-    d["bits"] = [str(b) for b in d.get("bits") or [] if b]
+    _tidy(d)
     if old and d.get("part") and old.get("form") == FORM:           # what was there the last time is not lost to a catalogue that is away now
         d.update({k: v for k, v in old.items() if v and not d.get(k)})
     d.update(at=time.time(), form=FORM)

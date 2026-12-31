@@ -103,7 +103,7 @@ public sealed partial class CoverView : UserControl, IScreen
         var me = ++turn; frame.Width = 216; frame.Height = back ? 122 : Square ? 216 : 324; var pic = await Art.Load(string.IsNullOrEmpty(url) ? null : url, 216, null, frame.Height); if (me != turn || asleep) return; now.Source = pic; Motion.FadeIn(now, 220);
     }
     public Task Fresh() => Task.CompletedTask;
-    public void Land() { if (tools.Children.OfType<Control>().FirstOrDefault() is { } c) c.Focus(FocusState.Programmatic); }
+    public void Land() { if (tools.Children.OfType<Control>().FirstOrDefault() is { } c) c.Focus(MainWindow.How); }
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; now.Source = null; foreach (var (g, _) in groups) g.ItemsSource = null; }
     public void Wake() { if (!asleep) return; asleep = false; foreach (var (g, t) in groups) g.ItemsSource = t; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); if (data is null) _ = Show(of.Poster); else Mark(); }
 }

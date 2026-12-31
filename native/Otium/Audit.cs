@@ -1,7 +1,9 @@
 #if DEBUG
+using Microsoft.UI.Xaml.Input;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -42,6 +44,45 @@ public sealed partial class MainWindow
         });
         var parts = Environment.GetEnvironmentVariable("EH_AUDIT_PARTS")?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         if (only?.Contains("acts") == true) await Part("acts", () => Acts(parts)); if (only?.Contains("scroll") == true) await Part("scroll", () => Wheels(parts));       // these change the library or need a mouse, so only when asked for
+        // The bell: the number, the sheet, and each way a message goes and comes back. Needs a library with messages and notifications switched on.
+        if (only?.Contains("bell") == true) await Part("bell", async () =>
+        {
+            var said = new StringBuilder(); void Is(bool good, string what) { said.AppendLine((good ? "good  " : "WRONG ") + what); if (!good) Note("broke", "bell " + what, what); } object? At() => FocusManager.GetFocusedElement(Root.XamlRoot);
+            async Task Hit(string word) { if (Up().FirstOrDefault(b => b.Content as string == word && b.Visibility == Visibility.Visible) is { } b) Press(b); else Is(false, "no button " + word); await Task.Delay(700); } List<Button> Up() => Front() is { } p ? Under<Button>(p.Child).ToList() : Under<Button>(view!).ToList();
+            async Task<int> Kept() => (await Engine.Get("notices", Wire.Default.NoticeData))!.Items.Count; bool Shown() => BellCount.Visibility == Visibility.Visible; int N() => Shown() ? int.Parse(BellNumber.Text) : 0;
+            Go("home"); await Task.Delay(1500); await Attention(); var (n, all) = (N(), await Kept()); Is(n > 2 && all > n, $"the bell shows {n} of {all}"); await Look_("the bell"); keyed = true;
+            Bell(true); await Task.Delay(1200); Is(told?.Count == all && told.Unread == n, "the sheet has them all"); Is(N() == n, "opening it reads nothing"); Is(told!.On(At()), "the first message has the keyboard"); await Look_("the sheet");
+            told.DropAt(At()); await Task.Delay(900); Is(N() == n - 1 && await Kept() == all - 1 && told.On(At()), $"one dismissed: {N()} left, and the next one has the keyboard"); await Look_("one dismissed"); await Hit("Undo"); Is(N() == n && told.Count == all && await Kept() == all, "it came back");
+            await Hit("Read all"); Is(!Shown() && told.Unread == 0 && told.Count == all, "all read, none gone"); await Look_("all read"); await Hit("Clear all"); Is(told.Count == 0 && await Kept() == 0, "all cleared"); await Look_("all cleared"); await Hit("Undo"); Is(told.Count == all && await Kept() == all, "all came back");
+            await Hit("See all"); await Task.Delay(1500); Is(view is NoticesView && ringing is null, "the page opens and the sheet closes"); await Look_("the page"); var page = ((NoticesView)view!).List; page.DropAt(Under<Button>(page.Body).First()); await Task.Delay(900); Is(page.Count == all - 1 && await Kept() == all - 1, "dismissed on the page"); await Look_("the page, one less"); await Hit("Undo"); Is(page.Count == all, "and back");
+            Bell(true); await Task.Delay(1200); await Hit("Clear all"); Bell(false); await Task.Delay(900); Is(page.Count == 0, "cleared in the sheet, gone on the page under it"); await Look_("an empty page"); Bell(true); await Task.Delay(900); await Hit("Undo"); Bell(false); await Task.Delay(700); Is(page.Count == all, "and back on both");
+            Prefs.Set(new Ask { Theme = "light" }); await Task.Delay(1500); Go("home"); await Task.Delay(1500); Left(120); Is(BellNumber.Text == "99+", "a large number"); await Task.Delay(400); await Look_("light, the bell"); Bell(true); await Task.Delay(1200); await Look_("light, the sheet"); Bell(false); Prefs.Set(new Ask { Theme = "dark" }); await Clean();
+            await File.WriteAllTextAsync(Path.Combine(folder, "bell.txt"), said.ToString());
+        });
+        // Whatever opens over a page, in windows of three heights: one bar at most, and nothing past the edge.
+        if (only?.Contains("fits") == true) await Part("fits", async () =>
+        {
+            var k = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0; void Hide() { foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)) foreach (var d in Under<ContentDialog>(p.Child).Prepend(p.Child as ContentDialog)) d?.Hide(); }
+            foreach (var (w, h) in new[] { (900, 620), (1280, 720), (1500, 900) })
+            {
+                AppWindow.Resize(new((int)(w * k), (int)(h * k))); Go("home"); await Task.Delay(2000); var at = $" {w}x{h}";
+                Bell(true); await Task.Delay(1200); await Bars("bell" + at); told!.DropAt(told.First); await Task.Delay(900); await Bars("bell, one less" + at); await told.Undo(); Bell(false); await Task.Delay(500);
+                var tiers = (await Engine.Get("tiers", Wire.Default.TierLists))?.Lists ?? []; if (tiers.Count < 9) { for (var i = 0; i < 9; i++) await Tiers.New($"Made for the test {i} {h}"); tiers = (await Engine.Get("tiers", Wire.Default.TierLists))?.Lists ?? []; } foreach (var q in new[] { "kind=movie&src=find", "kind=tiers" }) { if (q == "kind=tiers") { if (tiers.Count == 0) { Note("broke", "fits", "no tier list to fill"); continue; } TierFill(tiers[0].Id, false); } else List(q); await Task.Delay(5000); foreach (var b in Under<Button>(view!).Where(b => AutomationProperties.GetName(b) is { } n && (n.StartsWith("Filter by") || n.Contains(", set to "))).ToList()) { var n = AutomationProperties.GetName(b) + at; Press(b); await Task.Delay(900); await Bars(q[5..9] + " " + n); Tiers.Shut(); await Task.Delay(350); } if (q.Contains("movie") && Under<Button>(view!).FirstOrDefault(b => b.DataContext is Tile { IsTitle: true }) is { DataContext: Tile t } b2) { Tiers.Choose(b2, t.Id, t.Key, t.Title, t.Kind); await Task.Delay(1200); await Bars("tier lists" + at); Tiers.Shut(); await Task.Delay(350); } await Clean(); }
+                _ = Hints.Sheet(Root.XamlRoot); await Task.Delay(1200); await Bars("keys" + at); Hide(); await Task.Delay(600);
+                News(new UpdateData { Now = "9.9.9", News = [.. Enumerable.Range(1, 12).Select(i => $"- **Number {i}.** This line is long enough to need a second one in a box of this width, and a little more.")] }); await Task.Delay(1200); await Bars("news" + at); Hide(); await Task.Delay(600);
+                OnProfile(ProfileButton, new()); await Task.Delay(900); await Bars("you" + at); await Clean();
+            }
+            async Task Bars(string name)
+            {
+                var pops = VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Where(p => p.Child is FrameworkElement { ActualWidth: > 20 }).ToList(); var log = Path.Combine(folder, "fits.txt");
+                if (pops.Count == 0) { File.AppendAllText(log, $"NONE  {name}\n"); return; } var s = pops.SelectMany(p => Under<ScrollViewer>(p.Child).Append(p.Child as ScrollViewer)).Where(v => v is { ScrollableHeight: > 0.5, VerticalScrollBarVisibility: not ScrollBarVisibility.Hidden, ActualHeight: > 1 }).Distinct().ToList();
+                var box = pops.SelectMany(p => Under<FlyoutPresenter>(p.Child).Append(p.Child as FlyoutPresenter)).FirstOrDefault(p => p is not null); var low = box is null ? 0 : box.TransformToVisual(null).TransformBounds(new(0, 0, box.ActualWidth, box.ActualHeight)).Bottom; var cut = box is null ? 0 : Under<Button>(box).Where(b => Up<ScrollViewer>(b) is { } u && !s.Contains(u)).Select(b => b.TransformToVisual(box).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Bottom - box.ActualHeight).DefaultIfEmpty(0).Max();
+                var bad = s.Count > 1 || cut > 0 || low > Root.ActualHeight + 1; File.AppendAllText(log, $"{(bad ? "WRONG" : "good ")} {name}: {s.Count} scroll ({string.Join(", ", s.Select(v => $"{v!.Name} {v.ViewportHeight:0} of {v.ExtentHeight:0}"))}), sheet {box?.ActualHeight:0} to {low:0} of {Root.ActualHeight:0}\n"); if (bad) Note("broke", "fits " + name, name);
+                await Save(await Alone((FrameworkElement)pops[0].Child), name);
+            }
+        });
+        // Everything at once and too fast: sections, pages, lists and covers that are still arriving. EH_AUDIT_PARTS is the seed.
+        if (only?.Contains("rush") == true) await Part("rush", () => Rush(parts is [var seed, ..] ? int.Parse(seed) : 1));
         // The short run after every push: every main screen opens and has words on it, in both themes, and the window closes by itself.
         if (only?.Contains("smoke") == true)
         {
@@ -168,16 +209,113 @@ public sealed partial class MainWindow
             foreach (var again in new[] { "", " again" }) { OnProfile(ProfileButton, new()); await Task.Delay(900); await Look_("your menu" + again); if (VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).SelectMany(p => Under<FlyoutPresenter>(p.Child).Append(p.Child as FlyoutPresenter)).FirstOrDefault(p => p is not null) is { Background: null or SolidColorBrush { Color.A: < 255 } }) Note("see-through", "menu" + again, "the menu under your picture has no ground" + again); await Clean(); }
             foreach (var round in new[] { true, false }) { Push(() => new PickView(round)); await Task.Delay(3500); await Walk("pick " + (round ? "a face" : "a banner"), 1); if (Under<ItemsRepeater>(view!).SelectMany(r => r.ItemsSource as IEnumerable<Tile> ?? []).FirstOrDefault() is { } t && Under<Button>(view!).FirstOrDefault(b => b.DataContext == t) is { } on) { Press(on); for (var i = 0; i < 40 && Under<TextBlock>(view!).Any(x => x.Text == "Getting its pictures"); i++) await Task.Delay(1000); await Task.Delay(2500); await Walk("pick from a title", 1); } await Clean(); }
             Go("movie"); await Task.Delay(4000); await Save(await Shoot(), "to cut"); var file = Directory.GetFiles(folder, "*to cut*").First(); foreach (var round in new[] { true, false }) { await Crop.Open(file, round); await Task.Delay(1800); await Look_("cut " + (round ? "a face" : "a banner")); Shut(); await Task.Delay(400); }
-            Accounts(); await Task.Delay(3000); await Walk("accounts", 4);
-            foreach (var r in Under<AccountRow>(view!).ToList()) { r.Expand(); r.StartBringIntoView(new() { VerticalAlignmentRatio = 0.2, AnimationDesired = false }); await Task.Delay(500); await Look_("account " + (Under<TextBlock>(r).FirstOrDefault()?.Text ?? "")); }
             await Clean();
         });
-        await Part("sites", async () => { Sites(); await Task.Delay(4000); await Walk("sites", 4); foreach (var kind in new[] { "films", "watch" }) await Engine.Post("outbox", new Ask { Op = "file", Kind = kind }); await ((IScreen)view!).Fresh(); await Task.Delay(1000); await Walk("sites with files", 3); await Clean(); });
+        await Part("rating", async () =>
+        {
+            foreach (var k in new[] { "movie", "anime", "game" })
+            {
+                if ((await Engine.Get($"list?kind={k}&src=mine&sort=rating", Wire.Default.ListData))?.Tiles.FirstOrDefault() is not { } t) continue; Page(t); if (await Until(() => Under<RatingView>(view!).Any(), 6000) < 0) { Note("broke", "rating" + k, "no rating on the page of " + t.Title); await Clean(); continue; } await Task.Delay(2500);
+                foreach (var way in new[] { "5", "10" }) { if (RatingView.Stars != (way == "5") && Under<Button>(view!).FirstOrDefault(b => b.Content is "Use stars" or "Use 1 to 10") is { } turn) Hit(turn); Under<RatingView>(view!).First().StartBringIntoView(new() { VerticalAlignmentRatio = 0.5, AnimationDesired = false }); await Task.Delay(900); await Look_($"rating {k} out of {way}"); }
+                await Clean();
+            }
+        });
+        // A controller, played by hand: what each button does, and whether every single thing on every screen can be reached with it.
+        if (only?.Contains("pad") == true) await Part("pad", async () =>
+        {
+            Pads.Pretend(Pads.Make.Xbox); var said = new StringBuilder(); bool Want(string p) => parts.Length == 0 || parts.Contains(p); FrameworkElement? At() => FocusManager.GetFocusedElement(Root.XamlRoot) as FrameworkElement;
+            async Task Snap(string n) { looked++; await Save(await Shoot(), n); }
+            async Task Push_(int bit, int wait = 260) { Feel(new(0, 0)); Feel(new(bit, 0)); Feel(new(0, 0)); await Task.Delay(wait); }
+            string Me() => At() is Control f ? Who(f) + (f.FocusState == FocusState.Keyboard ? "" : " (no ring)") : "nothing"; void Is(bool good, string what) { try { File.AppendAllText(Path.Combine(folder, "steps.txt"), what + "   " + Me() + "\n"); } catch (IOException) { } said.AppendLine((good ? "good  " : "WRONG ") + what + "   at: " + Me()); if (!good) Note("broke", what, "controller: " + what); }
+            async Task Reach_(string name)
+            {
+                // from everything that was reached, one step in each of the four directions, until nothing new turns up
+                await Task.Delay(300); var stage = Front()?.Child ?? over ?? (UIElement)view!; First(stage); await Task.Delay(100); var been = new HashSet<Control>(); var lost = 0; var next = new Queue<Control>(); if (At() is Control c0) next.Enqueue(c0);
+                var began = Environment.TickCount64;
+                while (next.Count > 0 && been.Count < 160 && Environment.TickCount64 - began < 17000)
+                {
+                    var c = next.Dequeue(); if (!been.Add(c)) continue;
+                    if (!c.IsLoaded) lost++; if (c.IsLoaded && c.TransformToVisual(Root).TransformPoint(default).Y is var y0 && (y0 < 60 || y0 > Root.ActualHeight - 90) && c.Focus(FocusState.Keyboard) && Roller(stage) is { } sv) { sv.ChangeView(null, Math.Clamp(sv.VerticalOffset + y0 - Root.ActualHeight / 2, 0, sv.ScrollableHeight), null, true); await Task.Delay(45); } foreach (var go in new[] { FocusNavigationDirection.Right, FocusNavigationDirection.Down, FocusNavigationDirection.Left, FocusNavigationDirection.Up }) { if (!c.IsLoaded || !c.Focus(FocusState.Keyboard)) break; UpdateNow(); Step(go); if (At() is Control n && n != c && !been.Contains(n)) next.Enqueue(n); }
+                    if (been.Count % 8 == 0) await Task.Delay(1);
+                }
+                var miss = Under_(stage).Where(c => c.IsLoaded && c.TransformToVisual(Root).TransformPoint(default).X > -5000 && c.ActualWidth > 3 && c.ActualHeight > 3 && !been.Contains(c) && c.DataContext is not Tile && c.Opacity > 0).ToList(); said.AppendLine($"{name}: {been.Count} reached{(next.Count > 0 ? ", not finished" : "")}, {lost} were taken away, {miss.Count} not: {string.Join("; ", miss.Take(8).Select(m => { var r = m.TransformToVisual(Root).TransformBounds(new(0, 0, m.ActualWidth, m.ActualHeight)); return $"{Who(m)} [{r.X:0},{r.Y:0} {r.Width:0}x{r.Height:0}]"; }))}");
+                if (miss.Count > 0) await Snap("missing " + name); if (next.Count == 0) foreach (var m in miss) Note("broke", name + Who(m), $"controller: {name}: {Who(m)} cannot be reached");
+            }
+            void UpdateNow() => Root.UpdateLayout();
+            if (Want("play"))
+            {
+                // the ways other controllers count, with numbers as they really come: PlayStation at rest, a cross, the stick to the left, the hat down, and the triggers in both orders
+                double[] rest = [0.502, 0.498, 0.5, 0.503, 0, 0], other = [0.502, 0.498, 0.5, 0, 0, 0.503]; int[] sony = [.. Enumerable.Range(0, 14).Select(i => Pads.Bit(0x054C, i))]; bool[] One(int n) => [.. Enumerable.Range(0, 14).Select(i => i == n)];
+                Is(Pads.Second(rest) == 3 && Pads.Second(other) == 5 && Pads.Second([0, 0, 0, 0, 0, 0]) == -1 && Pads.Second([0.5, 0.5]) == 2, "the right stick is found in either order");
+                Is(Pads.Raw(One(1), sony, 0, rest, 3) == (Hand.A, 0) && Pads.Raw(One(2), sony, 0, rest, 3).Down == Hand.B && Pads.Raw(One(0), sony, 0, rest, 3).Down == Hand.X && Pads.Raw(One(3), sony, 0, rest, 3).Down == Hand.Y && Pads.Raw(One(9), sony, 0, rest, 3).Down == Hand.Menu, "cross says yes, circle goes back, square, triangle and Options");
+                Is(Pads.Raw(One(20), sony, 5, rest, 3).Down == Hand.Low && Pads.Raw(One(20), sony, 0, [0.02, 0.5, 0.5, 0.5, 0, 0], 3).Down == Hand.Left && Pads.Raw(One(20), sony, 0, [0.5, 0.01, 0.5, 0.5, 0, 0], 3).Down == Hand.Up, "the hat and the left stick are the arrows"); Is(Pads.Raw(One(20), sony, 0, [0.5, 0.5, 0.5, 1, 0, 0], 3).Roll < -0.99 && Pads.Raw(One(20), sony, 0, rest, 3).Roll == 0, "the right stick goes down, and rests");
+                Is(Pads.Bit(0x057E, 1) == Hand.A && Pads.Bit(0x057E, 0) == Hand.B && Pads.Bit(1, 0) == Hand.A && Pads.Bit(0x054C, 40) == 0, "Switch and the others");
+                Go("home"); await Task.Delay(3500); await Push_(Hand.Low); Is(At() is not null && Inside(At()!, Host) && At() is Control { FocusState: FocusState.Keyboard }, "down from the sections reaches the page"); await Snap("home hints");
+                for (var i = 0; i < 12 && At() is not { DataContext: Tile { IsTitle: true } }; i++) await Push_(Hand.Low); Is(At() is { DataContext: Tile }, "down again reaches a cover"); await Push_(Hand.Right); await Task.Delay(500); await Snap("a cover");
+                await Push_(Hand.X, 700); Is(Front() is not null && At() is MenuFlyoutItem, "X opens what can be done with it"); await Snap("its menu"); for (var i = 0; i < 9 && At() is not MenuFlyoutSubItem; i++) await Push_(Hand.Low); Is(At() is MenuFlyoutSubItem, "the menu is walked"); await Push_(Hand.A, 700); Is(Front() is not null && At() is MenuFlyoutItem { Text: var ten } && ten.Contains("10") || At() is MenuFlyoutItem, "a list in the menu opens"); await Snap("rate it"); await Push_(Hand.B, 700); Is(Front() is null, "B closes it");
+                await Push_(Hand.A, 3500); Is(view is TitleView && At() is Button { FocusState: FocusState.Keyboard }, "A opens the title, and its first button has the ring"); await Snap("a title"); Feel(new(0, -1)); for (var i = 0; i < 40; i++) { await Task.Delay(16); Feel(new(0, -1)); } Is(((IScreen)view!).Down > 200, $"the right stick scrolls ({((IScreen)view!).Down:0})"); var far = ((IScreen)view!).Down; await Push_(Hand.Low, 600); Is(Math.Abs(((IScreen)view!).Down - far) < 500 && Inside(At(), Host), $"then you go on where you look ({((IScreen)view!).Down:0})"); await Snap("a title lower");
+                await Push_(Hand.B, 900); Is(view is SectionView && At() is { DataContext: Tile }, "B goes back to the same cover"); await Push_(Hand.Y, 900); Is(view is SearchView && Letters.Open, "Y opens the search with letters"); await Snap("letters");
+                foreach (var b in new[] { Hand.Right, Hand.A, Hand.Low, Hand.A, Hand.X, Hand.A }) await Push_(b, 60); Is(view is SearchView { Field: var fi } && Within<TextBox>(fi)!.Text == "ws", $"letters are written ({Within<TextBox>((view as SearchView)!.Field)!.Text})"); await Push_(Hand.LT, 80); await Push_(Hand.A, 80); await Snap("letters 2"); await Push_(Hand.RT, 1200); Is(!Letters.Open, "done closes them"); await Snap("after the search"); await Push_(Hand.B, 700);
+                await Push_(Hand.RB, 1500); Is(mode == "movie", "the shoulder goes to the next section"); await Push_(Hand.LB, 1500); await Push_(Hand.Menu, 700); Is(Front() is not null && At() is Button, "the menu button opens yours"); await Task.Delay(900); await Snap("yours"); await Push_(Hand.Low); await Push_(Hand.Low); await Push_(Hand.B, 500); Is(Front() is null, "B closes yours");
+                News(new UpdateData { Now = "9.9.9", News = [.. Enumerable.Range(1, 14).Select(n => $"- **Thing {n}.** Something is better now, and this line is long enough to need a second one in a box of this width.")] }); await Task.Delay(1200); await Push_(Hand.Low); await Snap("a box"); await Push_(Hand.B, 600); Is(Front() is null, "B closes a box");
+                foreach (var m in new[] { Pads.Make.Play, Pads.Make.Switch, Pads.Make.Xbox }) { Pads.Pretend(m); await Push_(Hand.Low); await Snap("signs " + m); _ = Hints.Sheet(Root.XamlRoot); await Task.Delay(900); await Snap("keys " + m); Fold(Front()!, At()); await Task.Delay(400); }
+                List("kind=movie&src=mine"); await Task.Delay(3000); for (var i = 0; i < 6 && At() is not ComboBox; i++) await Push_(i < 3 ? Hand.Up : Hand.Right); Is(At() is ComboBox, "a list of choices is reached"); if (At() is ComboBox) { var was = ((ComboBox)At()!).SelectedIndex; await Push_(Hand.A, 700); await Snap("choices"); await Push_(Hand.Low); await Push_(Hand.A, 700); Is(At() is ComboBox { IsDropDownOpen: false } c && c.SelectedIndex != was, "another choice is taken"); } await Clean();
+                Moused_(); Is(!handed && Signs.Visibility == Visibility.Collapsed, "the mouse takes the signs away"); void Moused_() => Unhand();
+            }
+            if (Want("reach"))
+            {
+                foreach (var s in new[] { "home", "game", "fun" }) { Go(s); await Task.Delay(3000); await Reach_(s); }
+                foreach (var (n, go) in new (string, Action)[] { ("sites", Sites), ("profile", Profile), ("tier lists", Ranks), ("notifications", Notices), ("walk", Walk), ("list", () => List("kind=game&src=mine")), ("search", () => Push(() => new SearchView(""))) }) { go(); await Task.Delay(2600); await Reach_(n); await Clean(); }
+            }
+            // A long page the way a person goes through it: down, and at every stop to both ends of the line.
+            async Task Sweep(string name)
+            {
+                var been = new HashSet<object>(); object Mark_() => At() is { DataContext: Tile t } ? t : At() ?? (object)"nothing"; First(view); object last = ""; var stops = 0;
+                for (; stops < 40; stops++)
+                {
+                    been.Add(Mark_()); foreach (var bit in new[] { Hand.Right, Hand.Left }) { var n = 0; for (object was = ""; n < 24 && !ReferenceEquals(was, Mark_()); n++) { was = Mark_(); await Push_(bit, 24); been.Add(Mark_()); } if (bit == Hand.Left) break; for (var i = 1; i < n; i++) await Push_(Hand.Left, 24); }
+                    var at = Mark_(); if (ReferenceEquals(at, last)) break; last = at; await Push_(Hand.Low, 330);
+                }
+                var miss = Under_(view!).Where(c => c.IsLoaded && c.ActualWidth > 3 && c.DataContext is not Tile && c.Opacity > 0 && !been.Contains(c) && c.TransformToVisual(Root).TransformPoint(default).X > -5000).ToList(); said.AppendLine($"{name}: {been.Count} reached in {stops} steps down, {miss.Count} not: {string.Join("; ", miss.Take(12).Select(Who))}"); foreach (var m in miss) Note("broke", name + Who(m), $"controller: {name}: {Who(m)} cannot be reached");
+            }
+            // Pages nobody has opened yet: when each part is there, and whether anything on them moves under your eyes.
+            if (Want("fresh"))
+            {
+                foreach (var k in new[] { "tv", "anime", "manga", "game" })
+                {
+                    var some = (await Engine.Get($"list?kind={k}&src=all&page=3", Wire.Default.ListData))?.Tiles.Where(t => t.Id is null && t.Key is not null && !File.Exists(Path.Combine(Environment.GetEnvironmentVariable("EH_HOME")!, "data", "cache", "title", t.Key + ".json"))).ToList() ?? []; if (some.Count == 0) { said.AppendLine(k + ": all were opened before"); continue; }
+                    var t0 = some[Random.Shared.Next(some.Count)]; var began = Environment.TickCount64; Page(t0); var line = ""; var was = ""; var top = -1.0; var jumps = 0;
+                    while (Environment.TickCount64 - began < 7000)
+                    {
+                        await Task.Delay(50); if (view is not TitleView tv) continue; var texts = Under<TextBlock>(tv).Where(b => b.ActualHeight > 0 && b.Text.Length > 0).ToList(); var rows = Under<ItemsRepeater>(tv).Count(r => r.ActualHeight > 60); var now = $"{texts.Sum(b => b.Text.Length)}/{rows}";
+                        if (texts.FirstOrDefault(b => b.Text.Length > 90) is { } about) { var y = about.TransformToVisual(Root).TransformPoint(default).Y; if (top >= 0 && Math.Abs(y - top) > 2 && tv.Down < 1) jumps++; top = y; }
+                        if (now != was) { was = now; line += $" {(Environment.TickCount64 - began) / 1000.0:0.0}s {now}"; if (line.Length < 200) await Snap($"{k} {(Environment.TickCount64 - began) / 100}"); }
+                    }
+                    said.AppendLine($"{k} {t0.Key}: text/rows{line}; the text moved {jumps} times, page {((IScreen)view!).Down:0}"); await Clean();
+                }
+            }
+            if (Want("pages"))
+            {
+                foreach (var k in new[] { "tv", "game" }) if ((await Engine.Get($"list?kind={k}&src=mine", Wire.Default.ListData))?.Tiles.FirstOrDefault() is { } t) { Page(t); await Task.Delay(9000); await Sweep("page " + k); await Clean(); }
+            }
+            if (Want("walkdown") && (await Engine.Get("list?kind=game&src=mine", Wire.Default.ListData))?.Tiles.FirstOrDefault() is { } wt)
+            {
+                Page(wt); await Task.Delay(7000); foreach (var bit in new[] { Hand.Low, Hand.Up }) for (var i = 0; i < 16; i++) { await Push_(bit, 380); var f = At(); var y = f?.TransformToVisual(Root).TransformPoint(default) ?? default; said.AppendLine($"{(bit == Hand.Low ? "down" : "up")} {Me()} at {y.X:0},{y.Y:0}, page {((IScreen)view!).Down:0}"); if (i == 7) await Snap("walk " + bit); } await Clean();
+            }
+            if (Want("reach2"))
+            {
+                foreach (var p in new[] { "profile", "look", "order", "general", "tell", "cloud", "public", "updates", "about" }) { Settings(p); await Task.Delay(1500); await Reach_("settings " + p); await Clean(); }
+                Sites(); await Task.Delay(2500); foreach (var r in Under<AccountsView>(view!).SelectMany(v => v.Cards).Take(9).ToList()) { r.Expand(); await Task.Delay(500); if (Front() is not null) await Reach_("sheet " + r.Key); r.Shut(); await Task.Delay(250); } await Clean();
+                var all = Enumerable.Range(1, 3).Select(n => new Tile { Title = "Picture " + n, Poster = "https://image.tmdb.org/t/p/w500/x.jpg", Url = "https://image.tmdb.org/t/p/w500/x.jpg" }).ToList(); Viewer.Open(all, all[1], "Pictures", new Tile { Title = "x", Key = "tmdb-movie-1", Kind = "movie" }); await Task.Delay(900); await Snap("viewer"); await Reach_("viewer"); Shut();
+            }
+            await File.WriteAllTextAsync(Path.Combine(folder, "pad.txt"), said.ToString());
+        });
+        await Part("sites", async () => { Sites(); await Task.Delay(4000); await Walk("sites", 4); foreach (var r in Under<AccountsView>(view!).SelectMany(v => v.Cards).ToList()) { r.StartBringIntoView(new() { VerticalAlignmentRatio = 0.2, AnimationDesired = false }); r.Expand(); await Task.Delay(700); await Look_("account " + r.Key); r.Shut(); await Task.Delay(300); } foreach (var kind in new[] { "films", "watch" }) await Engine.Post("outbox", new Ask { Op = "file", Kind = kind }); await ((IScreen)view!).Fresh(); await Task.Delay(1000); await Walk("sites with files", 3); await Clean(); Walk(); await Task.Delay(2500); await Walk("titles for IMDb", 3); await Clean(); });
         await Part("boxes", async () =>
         {
             Go("home"); await Task.Delay(2500);
             void Hide() { foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)) foreach (var d in Under<ContentDialog>(p.Child).Prepend(p.Child as ContentDialog)) d?.Hide(); }
-            News(new UpdateData { Now = "9.9.9", News = ["- Something is better now, and this line is long enough to need a second one in a box of this width.", "- Another thing."] }); await Task.Delay(1200); await Look_("dialog news"); Hide(); await Task.Delay(700);
+            News(new UpdateData { Now = "9.9.9", News = ["- Something is better now, and this line is long enough to need a second one in a box of this width.", "- Another thing.", "- Fixed: this."] }); await Task.Delay(1200); await Look_("dialog news old"); Hide(); await Task.Delay(700); if (await Updates.Read() is { } fresh) { News(fresh); await Task.Delay(1200); await Look_("dialog news"); } Hide(); await Task.Delay(700);
             _ = Sure("Take it out of your library?", "It stays on your other sites. You can add it again at any time.", "Take it out"); await Task.Delay(1200); await Look_("dialog question"); Hide(); await Task.Delay(700);
             if (State.Online) await Public.Follow(); foreach (var own in new[] { false, true }) { var m = Look.Menu(new Tile { Title = "Something", Kind = "movie", Key = "tmdb-movie-1", Mine = own, Id = own ? "tmdb-1" : null }); m.ShowAt(Root, new Point(300, 200)); await Task.Delay(700); await Look_(own ? "menu of yours" : "menu"); m.Hide(); await Task.Delay(400); }
             var tip = new ToolTip { Content = "You and your settings" }; ToolTipService.SetToolTip(Drag, tip); tip.IsOpen = true; await Task.Delay(600); await Look_("tooltip"); tip.IsOpen = false; ToolTipService.SetToolTip(Drag, null);

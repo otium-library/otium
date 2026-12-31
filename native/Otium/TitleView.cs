@@ -65,9 +65,9 @@ public sealed partial class TitleView : UserControl, IScreen
     string Which => (id is null ? "" : "id=" + Uri.EscapeDataString(id) + "&") + (key is null ? "" : "key=" + Uri.EscapeDataString(key));
     int changes;
     /// What you did while an answer was on its way is newer than the answer.
-    async Task<TitleData?> Read(bool full)
+    async Task<TitleData?> Read(bool full, int? seen = null)
     {
-        var me = changes; var d = await Engine.Get((full ? "page?full=1&" : "page?") + Which, Wire.Default.TitleData);
+        var me = changes; var d = await Engine.Get((full ? "page?full=1&" : "page?") + (seen is { } n ? $"seen={n}&" : "") + Which, Wire.Default.TitleData);
         if (me != changes && d is { Error: null } && data is { } now) d.Own(now); return d;
     }
     async Task Load()
@@ -77,7 +77,9 @@ public sealed partial class TitleView : UserControl, IScreen
         if (quick is null or { Loading: true } or { Wait: true })
         {
             message.Text = "Getting the details"; if (data is not null) wait.Form("tall"); wait.Show();
-            var full = await Read(true);
+            // each site has its own pace: what is there is shown, and the page grows until the last one has answered
+            var full = await Read(true, 0);
+            while (full is { Error: null, More: > 0 and var n }) { if (!IsLoaded) return; await Fill(full); message.Text = ""; wait.Done(); full = await Read(true, n); }
             message.Text = ""; wait.Done();
             if (full is { Error: null, Wait: false }) await Fill(full); else if (data is null) message.Text = full?.Error ?? "This title could not be read just now. Check your connection and try again.";
             // one of the catalogues asked us to wait: what is missing is fetched a little later, without a word
@@ -209,7 +211,7 @@ public sealed partial class TitleView : UserControl, IScreen
     }
     async Task Whole(Tile r)
     {
-        var d = new ContentDialog { XamlRoot = XamlRoot, RequestedTheme = Prefs.Theme, Title = r.Title + (r.Meta is null ? "" : $", {r.Meta}"), CloseButtonText = "Close", CornerRadius = new(14), Content = new ScrollViewer { MaxHeight = 480, Padding = new(0, 0, 14, 0), Content = new TextBlock { Text = r.Blurb, FontSize = 14.5, LineHeight = 23, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } } };
+        var d = new ContentDialog { XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Enabled, XamlRoot = XamlRoot, RequestedTheme = Prefs.Theme, Title = r.Title + (r.Meta is null ? "" : $", {r.Meta}"), CloseButtonText = "Close", CornerRadius = new(14), Content = new ScrollViewer { MaxHeight = 480, Padding = new(0, 0, 14, 0), Content = new TextBlock { Text = r.Blurb, FontSize = 14.5, LineHeight = 23, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true } } };
         if (r.Url is not null) d.PrimaryButtonText = "Open it on " + (r.Sub ?? "TMDB");
         if (await d.ShowAsync() == ContentDialogResult.Primary) Look.Browse(r.Url);
     }
@@ -295,6 +297,12 @@ public sealed partial class TitleView : UserControl, IScreen
         await Again(); if (!fresh) MainWindow.Now.Changed(this); await Sent();
     }
     /// While it is on its way to your other sites, the page looks after it.
+    /// Until you have accepted in the browser, five minutes at most.
+    async Task Accepted(string site)
+    {
+        for (var i = 0; i < 100 && IsLoaded && !asleep && data?.Places.Any(p => p.Key == site && p.How == "signin") == true; i++) { await Task.Delay(3000); await Again(); }
+        for (var i = 0; i < 6 && IsLoaded && !asleep && data?.Places.Any(p => p.Key == site && p.State != "there") == true; i++) { await Task.Delay(1500); await Again(); }
+    }
     async Task Sent()
     {
         if (polling) return; polling = true;
@@ -307,7 +315,7 @@ public sealed partial class TitleView : UserControl, IScreen
     OwnView? own; StackPanel? about, story; string told = "";
     void Left(TitleData d)
     {
-        if (d.Statuses.Count > 1) { own ??= new(d, Do, () => Prefs.Accent); own.Show(d); }
+        if (d.Statuses.Count > 1) { own ??= new(d, Do, Place, () => Prefs.Accent); own.Show(d); }
         var tells = string.Join('|', d.Genres.Select(g => g.Label).Concat([d.Text, d.Themes, d.Story]));
         if (tells != told)
         {
@@ -336,20 +344,6 @@ public sealed partial class TitleView : UserControl, IScreen
     void Foot(TitleData d)
     {
         footLeft.Children.Clear(); footRight.Children.Clear(); Look.Show(foot, !Person);
-        if (d.Places.Count > 0)
-        {
-            var list = new StackPanel { Spacing = 14, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 420 };
-            foreach (var p in d.Places)
-            {
-                var g = new Grid { ColumnSpacing = 12 }; g.ColumnDefinitions.Add(new() { Width = new(22) }); g.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-                var there = p.State == "there";
-                g.Children.Add(new FontIcon { Glyph = there ? "\uE73E" : p.State == "failed" ? "\uE783" : p.State == "sending" ? "\uE895" : p.State == "waiting" ? "\uE823" : "\uE710", FontSize = 14, Opacity = there ? 1 : 0.65, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 4, 0, 0), Foreground = there ? Prefs.Brush : Look.Ink(0xFF) });
-                var words = new StackPanel(); words.Children.Add(new TextBlock { Text = p.Site, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }); words.Children.Add(new TextBlock { Text = p.Text, Style = Look.Of("Soft"), FontSize = 13 }); Grid.SetColumn(words, 1); g.Children.Add(words);
-                if (p.Button is not null) { var b = Look.Button(p.Button, "Small", () => Place(p)); b.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(b, 2); g.Children.Add(b); }
-                list.Children.Add(g);
-            }
-            footLeft.Children.Add(Part("On your other sites", list));
-        }
         Facts(footRight, "Your ratings", d.Ratings); Facts(footRight, "Your dates", d.Dates);
         if (d.Mine)
         {
@@ -406,14 +400,21 @@ public sealed partial class TitleView : UserControl, IScreen
         }
         Facts(right, "Facts", d.Facts); Facts(right, d.NeedsTitle ?? "What your PC needs", d.Needs);
     }
+    /// A site under your rating was clicked. One that takes changes: this title goes there now, or no longer. The others: the right page opens.
     async void Place(Spot p)
     {
-        if (p.State is "off" or "failed" or "waiting" || p.Button == "Send")
+        if (data is not { } d) return;
+        if (p.How == "signin")
         {
-            if (p.State == "off" && !await MainWindow.Now.Sure($"Send your changes to {p.Site}?", $"From now on, titles you add, rate or finish here are also changed on your {p.Site} account. Nothing is ever deleted there. You can switch this off in Settings, under Accounts.", "Turn on")) return;
-            await Engine.Post("send", new Ask { Id = id, Service = p.State == "off" ? p.Key : null }); await Again(); await Sent(); return;
+            if (await Engine.Post("send", new Ask { Id = id, Service = p.Key, On = true }) is not { Ok: true } || await Engine.Post(p.Key == "simkl" ? "connect" : "signin", new Ask { Service = p.Key }) is not { Url: { } to } got) { MainWindow.Now.Say($"{p.Site} did not answer. Try again in a moment."); return; }
+            Look.Browse(to); MainWindow.Now.Say($"Accept in your browser{(got.Code is { Length: > 0 } c ? $" (code {c})" : "")}. {d.Title} then goes to {p.Site} by itself."); await Again(); await Accepted(p.Key); return;
         }
-        Look.Browse(p.Url); await Engine.Post("opened", new Ask { Id = id, Service = p.Key }); await Again();
+        if (p.How != "send") { Look.Browse(p.Url); if (p.State != "there") await Engine.Post("opened", new Ask { Id = id, Service = p.Key }); await Again(); return; }
+        if (p.On && p.State is "waiting" or "failed") { await Engine.Post("send", new Ask { Id = id }); await Again(); await Sent(); return; }
+        var on = p.On = !p.On; if (on) p.State = "sending"; changes++; Yours();                 // shown at the click
+        if (await Engine.Post("send", new Ask { Id = id, Service = p.Key, On = on }) is not { Ok: true } a) { MainWindow.Now.Say("That did not work. Try again."); await Again(); return; }
+        if (on) MainWindow.Now.Say($"{d.Title} goes to {p.Site}", async () => { await Engine.Post("sending", new Ask { Service = p.Key, On = true }); MainWindow.Now.Say($"What you do here goes to {p.Site} from now on"); await Again(); }, "Always do this"); else MainWindow.Now.Say($"{p.Site} is left out for {d.Title}. Nothing is deleted there.");
+        await Again(); await Sent();
     }
 
     /// The buttons are made anew after every change. The keyboard stays where it was, and so does the page: nothing here scrolls it.
@@ -429,7 +430,7 @@ public sealed partial class TitleView : UserControl, IScreen
         if (writing || nth < 0 && !landing || at is not null && nth >= 0 && Stops(parts[part]).Contains(at)) return;       // it is still there
         UpdateLayout(); var now = Stops(parts[Math.Max(0, nth < 0 ? 0 : part)]);
         if (nth >= 0 && home is { IsLoaded: true } && home.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ButtonBase>().Any() && now.IndexOf((home.Children[Math.Clamp(place, 0, home.Children.Count - 1)] as Control)!) is >= 0 and var same) nth = same;      // the same place in the same line of buttons
-        if (now.Count > 0) { now[Math.Clamp(nth, 0, now.Count - 1)].Focus(how == FocusState.Unfocused || landing ? FocusState.Programmatic : how); landing = false; }
+        if (now.Count > 0) { now[Math.Clamp(nth, 0, now.Count - 1)].Focus(how == FocusState.Unfocused || landing ? MainWindow.How : how); landing = false; }
     }
     static List<Control> Stops(DependencyObject top)
     {
@@ -438,7 +439,7 @@ public sealed partial class TitleView : UserControl, IScreen
         Walk(top); return all;
     }
     bool landing; int holds;
-    public void Land() { if (hero.Buttons.FirstOrDefault() is Control c) c.Focus(FocusState.Programmatic); else landing = true; }
+    public void Land() { if (hero.Buttons.FirstOrDefault() is Control c) c.Focus(MainWindow.How); else landing = true; }
     public void Sleep() { if (asleep) return; asleep = true; wasAt = scroll.VerticalOffset; Sound.Stop(); hero.Sleep(); eps.Sleep(); feats.Sleep(); early.ItemsSource = rows.ItemsSource = late.ItemsSource = null; }
     public async void Wake()
     {

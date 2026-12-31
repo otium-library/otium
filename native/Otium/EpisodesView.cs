@@ -53,7 +53,17 @@ public sealed partial class EpisodesView : UserControl
     int Done => of()?.Done ?? 0;
     bool Seen(Episode e) => e.At > 0 && (of() is { Mine: true } d && (e.At <= d.Done || d.Status == "completed" && e.Out));
 
+    /// Its place on the page is kept from the first moment, so that nothing under it moves when the episodes arrive. The empty frame only shows when they take a while.
+    async void Hold(bool tall)
+    {
+        head.Text = tall ? "Volumes" : "Episodes"; line.Text = tall ? "Getting the volumes" : "Getting the episodes"; seasons.MinHeight = 34; words.MinHeight = 200; run.Height = Tile.Tall(tall ? "tall" : "episode") + 72; Visibility = Visibility.Visible; Opacity = 0;
+        await Task.Delay(260); if (data is not null || Visibility == Visibility.Collapsed) return; Opacity = 1; Motion.FadeIn(this, 260);
+    }
     public async Task Load(string key)
+    {
+        if (data is null) Hold(of()?.Kind == "manga"); try { await Ask_(key); } finally { if (data is null && !asleep) Visibility = Visibility.Collapsed; }
+    }
+    async Task Ask_(string key)
     {
         for (var go = 0; go < 3; go++)
         {
@@ -65,7 +75,7 @@ public sealed partial class EpisodesView : UserControl
     }
     void Fill(EpisodeData d)
     {
-        data = d; before = Done; Visibility = Visibility.Visible; head.Text = d.Tall ? "Volumes" : "Episodes"; Motion.Enter(this, 0, 26);
+        data = d; before = Done; Visibility = Visibility.Visible; Opacity = 1; words.MinHeight = 0; line.Text = ""; head.Text = d.Tall ? "Volumes" : "Episodes"; Motion.Enter(this, 0, 26);
         tools.Children.Clear();
         if (d.Rated >= 6)
             foreach (var (label, on) in new[] { ("Browse", false), ("Ratings map", true) })

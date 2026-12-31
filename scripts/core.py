@@ -34,6 +34,7 @@ import threading
 import time
 import unicodedata
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 import vault
@@ -210,6 +211,30 @@ def load_json(path: Path, default=None):
     return obj
 
 
+SHARED: dict = {}                                       # file -> (its stamp, what is in it)
+
+
+def stamp(path):
+    """Changes whenever the file does. Files are replaced, never written over, so a new one has a number of its own as well."""
+    try:
+        s = os.stat(path)
+    except OSError:
+        return None
+    return s.st_mtime_ns, s.st_size, s.st_ino
+
+
+def shared(path, default=None):
+    """Like load_json, but read once and then the same object for everybody until the file changes. To look at only: whoever wants to change something uses load_json."""
+    now, key = stamp(path), os.path.normcase(os.path.abspath(path))
+    had = SHARED.get(key)
+    if now and had and had[0] == now:
+        return had[1]
+    obj = load_json(path, default)
+    if now:                                             # the stamp from before the reading: a file replaced meanwhile is read again next time
+        SHARED[key] = (now, obj)
+    return obj
+
+
 def load_side(path: Path, default=None):
     """For a file the app can do without, wherever it is: one that cannot be read is as good as none."""
     try:
@@ -362,7 +387,7 @@ def save_json(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=2)
+        f.write(json.dumps(obj, ensure_ascii=False, indent=2 if name else None))      # in lines only where somebody may want to read it: that takes ten times as long
         if name or _inside(path, LOCKED):
             f.flush()
             os.fsync(f.fileno())
@@ -414,10 +439,12 @@ def save_config(cfg: dict) -> None:
     save_json(CONFIG, _lock_keys(cfg))
 
 
+@lru_cache(maxsize=60000)            # a page compares thousands of names, and they are the same ones every time
 def clean_title(t: str) -> str:
     return re.sub(r"\s{2,}", " ", re.sub(r"[™®©]", "", t or "")).strip()
 
 
+@lru_cache(maxsize=60000)
 def norm_title(t: str) -> str:
     said = clean_title(t)
     t = unicodedata.normalize("NFKD", said).encode("ascii", "ignore").decode().lower()

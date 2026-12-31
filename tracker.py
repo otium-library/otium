@@ -46,12 +46,13 @@ import radar  # noqa: E402
 import recent  # noqa: E402
 import shelves  # noqa: E402
 import sift  # noqa: E402
+import sites  # noqa: E402
 import sync  # noqa: E402
 import tiers  # noqa: E402
 import updates  # noqa: E402
 import world  # noqa: E402
 from core import (CONFIG, DATA, EXPORTS, HOME, LIBRARY, SYNC_LOG, VERSION, build_library, load_config,  # noqa: E402
-                  keep_copies, load_json, look_over, mended, now_iso, save_config, save_json)
+                  keep_copies, load_json, look_over, mended, now_iso, save_config, save_json, shared)
 
 PORT = int(os.environ.get("EH_PORT", "8765"))
 APP = ROOT / "app"
@@ -68,7 +69,8 @@ CONFIG_FIELDS = {
 
 
 def library():
-    lib = load_json(LIBRARY, None)
+    """Your library, to look at. What changes something reads its own copy (actions.library)."""
+    lib = shared(LIBRARY, None)
     return lib if lib else build_library()
 
 
@@ -99,7 +101,7 @@ def world_page():
     lib, mine, due = library(), me.load(), world.stale()
     if due:
         world.refresh_async()
-    cards = world.read(lib, mine)
+    cards = world.cards(lib, mine)
     today, new = world.daily(cards, mine)
     if new and not world.STATE["running"]:
         me.set_daily(today)
@@ -177,7 +179,7 @@ def list_page(q):
     lib = library()
     if q.get("src") == "person":
         return others.listing(q, lib)
-    return pages.listing(q, world.read(lib, me.load()) if q.get("src") in ("find", "all") else [])
+    return pages.listing(q, world.cards(lib, me.load()) if q.get("src") in ("find", "all") else [])
 
 
 def full_card(key):
@@ -185,7 +187,7 @@ def full_card(key):
 
 
 def fun_spin(q):
-    return fun.spin(q, library(), lambda: world.read(library(), me.load()), prefs.kinds(), load_json(radar.FILE, {}) or {}, list_page)
+    return fun.spin(q, library(), lambda: world.cards(library(), me.load()), prefs.kinds(), load_json(radar.FILE, {}) or {}, list_page)
 
 
 AFTER = {"wanted": False, "running": False}
@@ -236,9 +238,10 @@ def do_title(b):
     return actions.do(b, full_card, accounts.spread)
 
 
-def send_again(b):
+def send_title(b):
+    """From the page of a title. With a site: take it there, or leave that site out. Without one: try again where it did not arrive."""
     if b.get("service"):
-        accounts.set_sending(b["service"], True)
+        return accounts.choose(b.get("id"), b["service"], b.get("on") is not False)
     accounts.spread(b.get("id"))
     return {"ok": True}
 
@@ -264,11 +267,11 @@ def set_look(b):
     return {"ok": True}
 
 
-READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: others.search(q, lambda: world.read(library(), me.load())), "/api/person": lambda q: others.page(q, library()), "/api/theirs": lambda q: others.theirs(q, library()), "/api/profile": lambda q: pages.profile(accounts.overview()),
-        "/api/accounts": lambda q: {"accounts": accounts.overview()}, "/api/preview": lambda q: {"url": lookup.preview(q["id"])}, "/api/episodes": lambda q: episodes.page(q, pages.tmdb_key()), "/api/feats": lambda q: feats.page(q, library()), "/api/known": pages.known, "/api/covers": pages.cover_page, "/api/also": pages.also, "/api/fun": lambda q: fun.front(library(), prefs.kinds()), "/api/spin": fun_spin, "/api/duel": lambda q: fun.duel(q, library(), prefs.kinds()),
+READ = {"/api/shelves": shelf_page, "/api/state": app_state, "/api/list": list_page, "/api/first": pages.first, "/api/ready": pages.ready, "/api/page": lambda q: pages.title(q, accounts.places), "/api/find": lambda q: others.search(q, lambda: world.cards(library(), me.load())), "/api/person": lambda q: others.page(q, library()), "/api/theirs": lambda q: others.theirs(q, library()), "/api/profile": lambda q: pages.profile(accounts.overview()),
+        "/api/accounts": lambda q: {"accounts": accounts.overview()}, "/api/sites": lambda q: {**sites.page(q), "busy": JOB["running"]}, "/api/preview": lambda q: {"url": lookup.preview(q["id"])}, "/api/episodes": lambda q: episodes.page(q, pages.tmdb_key()), "/api/feats": lambda q: feats.page(q, library()), "/api/known": pages.known, "/api/covers": pages.cover_page, "/api/also": pages.also, "/api/fun": lambda q: fun.front(library(), prefs.kinds()), "/api/spin": fun_spin, "/api/duel": lambda q: fun.duel(q, library(), prefs.kinds()),
         "/api/quiz": lambda q: fun.quiz(q, library(), prefs.kinds(), pages.tmdb_key()), "/api/songs": lambda q: fun.songs(q, library()), "/api/update": updates.page, "/api/pulse": lambda q: {"gifts": stirred()}, "/api/news": game_news, "/api/outbox": outbox.page, "/api/tiers": lambda q: tiers.overview(q, library()), "/api/tier": lambda q: tiers.page(q, library()), "/api/tierwho": lambda q: {"people": sift.people(q.get("q"), q.get("kind"), q.get("role"), pages.tmdb_key())}, "/api/tieradd": lambda q: tiers.add_page(q, library(), pages.tmdb_key(), prefs.kinds()), "/api/notices": notices.page, "/api/cloud": cloud.page, "/api/online": online.page,
         "/api/logo": lambda q: {"url": shelves.logo(q["key"], (load_config().get("tmdb") or {}).get("api_key"))}}
-WRITE = {"/api/do": do_title, "/api/follow": follow_news, "/api/recent": lambda b: recent.act(b, pages.card, pages.opened), "/api/love": love, "/api/profile": set_profile, "/api/look": set_look, "/api/send": send_again, "/api/cover": pages.choose_cover, "/api/fun": fun.keep, "/api/outbox": outbox.act, "/api/tiers": lambda b: tiers.act(b, library(), pages.card), "/api/notices": notices.act, "/api/cloud": lambda b: cloud.act(b, PORT), "/api/online": lambda b: online.act(b, PORT),
+WRITE = {"/api/do": do_title, "/api/follow": follow_news, "/api/recent": lambda b: recent.act(b, pages.card, pages.opened), "/api/love": love, "/api/profile": set_profile, "/api/look": set_look, "/api/send": send_title, "/api/cover": pages.choose_cover, "/api/fun": fun.keep, "/api/outbox": outbox.act, "/api/sites": lambda b: sites.act(b, read_all), "/api/tiers": lambda b: tiers.act(b, library(), pages.card), "/api/notices": notices.act, "/api/cloud": lambda b: cloud.act(b, PORT), "/api/online": lambda b: online.act(b, PORT),
          "/api/connect": lambda b: accounts.connect(b.get("service"), b.get("value"), first_update), "/api/disconnect": lambda b: accounts.disconnect(b.get("service")),
          "/api/file": lambda b: accounts.take_file(b.get("service"), b.get("path") or "", first_update), "/api/signin": lambda b: accounts.signin_begin(b.get("service"), PORT),
          "/api/signin-end": lambda b: (online if online.mine(b) else cloud).end(b) if b.get("service") == "google" else accounts.signin_end(b.get("service"), b, first_update), "/api/fetch": lambda b: accounts.fetch(b.get("service"), first_update), "/api/cancel": lambda b: accounts.cancel(b.get("service")), "/api/refresh": lambda b: accounts.refresh(b.get("service"), first_update), "/api/sending": lambda b: accounts.set_sending(b.get("service"), bool(b.get("on"))),
@@ -277,7 +280,9 @@ PLAY = """<!doctype html><meta charset="utf-8"><title>Otium</title><style>html,b
 <iframe src="https://www.youtube-nocookie.com/embed/@@?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=http://127.0.0.1:##" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
 <script>const site="https://www.youtube-nocookie.com",f=document.querySelector("iframe"),tell=t=>window.chrome&&chrome.webview&&chrome.webview.postMessage(t);
 addEventListener("keydown",e=>{if(e.key==="Escape")tell("close")});f.onload=()=>f.contentWindow.postMessage('{"event":"listening","id":1,"channel":"widget"}',site);
-addEventListener("message",e=>{if(e.origin===site)try{if(JSON.parse(e.data).event==="onError")tell("blocked")}catch{}})</script>"""
+addEventListener("message",e=>{if(e.origin===site)try{const d=JSON.parse(e.data);if(d.event==="onError")tell("blocked");if(d.info){if("playerState"in d.info)on=d.info.playerState;if("currentTime"in d.info)at=d.info.currentTime}}catch{}});
+let on=1,at=0;const ask=(func,...args)=>f.contentWindow.postMessage(JSON.stringify({event:"command",func,args,id:1,channel:"widget"}),site);
+window.chrome&&chrome.webview&&chrome.webview.addEventListener("message",e=>e.data==="pause"?ask(on===1?"pauseVideo":"playVideo"):ask("seekTo",at=Math.max(0,at+Number(e.data)),true))</script>"""
 SIGNED = """<!doctype html><meta charset="utf-8"><title>Otium</title><style>body{background:#0b0b0e;color:#fff;font:17px/1.5 "Segoe UI",sans-serif;display:grid;place-items:center;height:100vh;margin:0}</style><p id="t">One moment.</p>
 <script>const q=Object.fromEntries(new URLSearchParams(location.hash.slice(1)||location.search));history.replaceState(null,"",location.pathname);
 fetch("/api/signin-end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...q,service:location.pathname.split("/").pop()})}).then(r=>r.json()).then(d=>{t.textContent=d.ok?d.say||"You are signed in. Close this tab and go back to the app.":"That did not work: "+d.error}).catch(()=>{t.textContent="The app is not open. Open it and sign in again."})</script>"""
@@ -328,6 +333,17 @@ def run_job(fn, *args):
         JOB.update(running=True, lines=[], result=None, started=now_iso())
     threading.Thread(target=target, daemon=True).start()
     return True
+
+
+def read_all(names=None, then=None):
+    """Every list anew, or only some. False: that is happening already."""
+    def job(say):
+        res = sync.run(names, say=say)
+        if then:
+            then()
+        threading.Thread(target=prewarm_images, daemon=True).start()
+        return res
+    return run_job(job)
 
 
 CHANGING, DOING = threading.Lock(), [0]         # how many changes are being made right now
@@ -550,14 +566,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(actions.step(b.get("id"), int(b.get("by") or 1)))
 
         elif p == "/api/sync":
-            names = b.get("services") or None
-
-            def job(say):
-                res = sync.run(names, say=say)
-                threading.Thread(target=prewarm_images, daemon=True).start()
-                return res
-            started = run_job(job)
-            self._json({"started": started})
+            self._json({"started": read_all(b.get("services") or None)})
 
         elif p == "/api/push-item":
             try:
@@ -601,9 +610,25 @@ class Handler(SimpleHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
 
+def first_look(rows=4, tiles=9):
+    """What every section shows before you scroll. Fetched while you are still on Home, so that a section you open for the first time is there at once.
+    Then the pages you are most likely to open next: what the big picture on Home shows, and what you are in the middle of."""
+    try:
+        pages_ = [shelf_page({"mode": m}) for m in ("home", *prefs.kinds())]
+        images.ahead([u for p in pages_ for u in [*(t.get("wide") for t in p["features"]), *(t.get("back") for t in p["features"][:2]),
+                                                  *(t.get("wide") if r.get("shape") == "wide" else t.get("poster") for r in p["rows"][:rows] for t in r["tiles"][:tiles])]])
+        near = [t["key"] for t in [*pages_[0]["features"], *(t for r in pages_[0]["rows"][:1] for t in r["tiles"][:6])] if t.get("key")]
+        for key in dict.fromkeys(near):
+            if lookup.KEY.match(key) and not (lookup.DETAILS / f"{key}.json").exists():
+                pages.title({"key": key, "full": "1"}, accounts.places)
+    except Exception as e:                      # only a head start: without it everything still comes, a moment later
+        print(f"first look: {type(e).__name__}: {e}")
+
+
 def prewarm_images():
     images.sweep()
     covers.tidy()
+    first_look()
     images.prewarm((load_json(LIBRARY, {}) or {}).get("items") or [])
 
 

@@ -237,8 +237,9 @@ def restore_ratings(say=print):
 SIMKL_LABEL = {"completed": "watched", "plantowatch": "on your plan", "watching": "watching", "hold": "on hold", "dropped": "dropped"}
 
 
-def item_payload(it):
-    """What to send to Simkl for one library item: (list name, status entry or None, rating entry or None, notes)."""
+def item_payload(it, mark=None):
+    """What to send to Simkl for one library item: (list name, status entry or None, rating entry or None, notes). `mark`: the rating, if it is not the one you gave here."""
+    mark = mark if mark is not None else it.get("my_rating")
     if it["medium"] not in ("movie", "tv", "anime"):
         return None, None, None, ["Simkl only keeps films, series and anime."]
     bucket = "movies" if it["medium"] == "movie" else "shows"
@@ -253,23 +254,23 @@ def item_payload(it):
     entry = {"to": to, "title": it["title"], "year": it.get("year"), "ids": ids} if (to and ids) else None
     rate = None
     # A title Simkl files under a series (special, OVA) has no entry of its own: rating it would change the series' rating.
-    if it.get("my_rating") is not None and ids.get("simkl"):
-        rate = {"rating": max(1, min(10, int(round(it["my_rating"])))), "ids": {"simkl": ids["simkl"]}}
+    if mark is not None and ids.get("simkl"):
+        rate = {"rating": max(1, min(10, int(round(mark)))), "ids": {"simkl": ids["simkl"]}}
     notes = []
     if not ids:
         notes.append("No id Simkl could match.")
-    if it.get("my_rating") is not None and not ids.get("simkl"):
+    if mark is not None and not ids.get("simkl"):
         notes.append("Rating not sent: Simkl has no entry of its own for this title.")
     return bucket, entry, rate, notes
 
 
-def push_item(item_id):
+def push_item(item_id, mark=None):
     from connectors import http, simkl_cid, simkl_token
     lib = load_json(LIBRARY, {}) or {}
     it = next((i for i in lib.get("items", []) if i["id"] == item_id), None)
     if not it:
         return {"ok": False, "why": "That title is not in the library."}
-    bucket, entry, rate, notes = item_payload(it)
+    bucket, entry, rate, notes = item_payload(it, mark)
     if bucket is None:
         return {"ok": False, "skipped": True, "why": notes[0]}
     cid = simkl_cid()

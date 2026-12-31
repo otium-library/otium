@@ -99,6 +99,10 @@ def page(pid, kind=None):
             away.append(1)
             return empty
     qid, tv = card["ids"].get("wikidata"), card["medium"] == "tv"
+    from facts import from_article
+    from lookup import early
+    known, lead = from_article(p, card["medium"]), re.sub(r"\n+", "\n\n", re.sub(r"\s*\([\s;,][^()]*\)", "", p.get("extract") or "").strip())
+    early({"card": {**card, "overview": calm(lead, 1200) or card["overview"], "genres": W.canon(known.get("genres") or []) or card["genres"]}})
     cl = quiet(claims, qid, empty={}) if qid else {}
     plays = [*_good(cl, "P161"), *_good(cl, "P725")][:24]                      # on the screen, and for a cartoon the voices
     refs = [i for q in ("P136", "P364", "P495", "P144", "P166", "P449", *(q for q, _ in CREW)) for i in _of(cl, q)] + [x for c in plays for x in (_val(c["mainsnak"]), _side(c, "P453"))]
@@ -111,11 +115,9 @@ def page(pid, kind=None):
             if name(i) and (tv or q != "P170"):
                 made.setdefault(i, []).append(what)
     crew = [i for c in plays for i in [_val(c["mainsnak"])]] + list(made)
-    faces = quiet(_faces, list(dict.fromkeys(t for i in crew if (t := (said.get(i) or (None, None))[1]))), empty={}) or {}
+    faces: dict = {}
     face = lambda i, role: {"name": name(i), "as": role, "img": faces.get((said.get(i) or (None, None))[1])}         # noqa: E731
     join = lambda w: " and ".join([w[0], *(x[0].lower() + x[1:] for x in w[1:])]).replace(" it and ", " and ")       # noqa: E731
-    from facts import from_article
-    known, lead = from_article(p, card["medium"]), re.sub(r"\n+", "\n\n", re.sub(r"\s*\([\s;,][^()]*\)", "", p.get("extract") or "").strip())
     days = sorted(t for t in _of(cl, "P580" if tv else "P577") if t)
     first = next((d for d in days if _day(d)[0]), days[0] if days else None)
     day, says = _day(first) if first else (None, None)
@@ -128,8 +130,11 @@ def page(pid, kind=None):
     cost, earned = _dollars(cl, "P2130"), _dollars(cl, "P2142")
     from lookup import _money
     videos = tubes(cl)
-    return {"part": bool(away), "card": card, "bits": [long, f"{seasons} season{'s' if seasons != 1 else ''}" if seasons else None], "scores": scores(cl), "videos": videos[:6],
+    whole = lambda: {"part": bool(away), "card": card, "bits": [long, f"{seasons} season{'s' if seasons != 1 else ''}" if seasons else None], "scores": scores(cl), "videos": videos[:6],
             "cast": [face(i, name(_side(c, "P453")) or _side(c, "P4633")) for c in plays if name(i := _val(c["mainsnak"]))], "makers": [face(i, join(w)) for i, w in list(made.items())[:10]],
             "facts": [("Created by" if tv and not those("P57") else "Directed by", by), ("Shown on", those("P449", 2)), ("Length", long), ("Seasons", (f"{seasons}" + (f", {eps} episodes" if eps else "")) if seasons else None), ("First shown" if tv else "Released", says),
                       ("Language", those("P364")), ("Made in", those("P495")), ("Based on", those("P144", 1)), ("Cost", _money(cost) if cost > 9999 else None), ("Earned", _money(earned) if earned > 9999 else None), ("Won", _awards(cl, said))],
             "similar": _like(card)}
+    early(whole())
+    faces.update(quiet(_faces, list(dict.fromkeys(t for i in crew if (t := (said.get(i) or (None, None))[1]))), empty={}) or {})                # the portraits last: they are only decoration
+    return whole()

@@ -277,7 +277,9 @@ def page(pid):
     if not card:
         raise ValueError("Wikipedia has no page for this title")
     qid = card["ids"].get("wikidata")
-    known = igdb.find(name=card["title"], year=card.get("year"))
+    from lookup import early
+    early({"card": {**card, "overview": calm(parts(p.get("extract"))[0], 1500) or card["overview"]}})
+    known = igdb.find(12, name=card["title"], year=card.get("year"))
     if known:
         return better(card, igdb.page(known), qid)
     lead_play = parts(p.get("extract"))

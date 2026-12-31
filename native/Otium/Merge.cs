@@ -45,21 +45,34 @@ public static class Merge
     }
 }
 
+/// Makes the covers or the rows of one list, and keeps the used ones for that list alone. Given the bare template, Windows keeps one pool for all lists of the app, and a new page takes
+/// covers out of a page that is just going. When that one was half gone already, Otium closed: "Element is already the child of another element". So every list needs a maker of its own.
+public sealed partial class Maker : IElementFactory
+{
+    public string Of { get; set; } = "TileT"; readonly Stack<UIElement> used = new();
+    public UIElement GetElement(ElementFactoryGetArgs e) => used.TryPop(out var one) ? one : (UIElement)((DataTemplate)Application.Current.Resources[Of]).LoadContent();
+    public void RecycleElement(ElementFactoryRecycleArgs e) => used.Push(e.Element);
+}
+
 /// Rows under each other, each exactly as high as it says it is. Windows' own layout guesses the height of rows it has not drawn yet;
 /// close to the end of a page that guess kept changing, the page changed its length with it, and the screen shook.
 public sealed partial class Shelving : VirtualizingLayout
 {
     static double High(VirtualizingLayoutContext all, int i) => all.GetItemAt(i) is Row r ? r.Height + Row.Around : 0;
     int from, to; readonly List<UIElement> held = [];       // the rows that are drawn
+    // Windows may still ask a layout something when its page is gone for .NET. It is kept until the list it belongs to is gone too.
+    static readonly List<Shelving> all_ = []; WeakReference<ItemsRepeater>? on; int gone;
+    public Shelving() { all_.RemoveAll(s => s.on is null ? all_.Count > 200 : !s.on.TryGetTarget(out _) && ++s.gone > 3); all_.Add(this); }
+    static partial void In(); static partial void Out();     // test builds: how often a layout began inside another
     protected override Size MeasureOverride(VirtualizingLayoutContext all, Size room)
     {
-        var (y, see) = (0.0, all.RealizationRect); (from, to) = (int.MaxValue, -1); held.Clear();
+        In(); var (y, see) = (0.0, all.RealizationRect); (from, to) = (int.MaxValue, -1); held.Clear();
         for (var i = 0; i < all.ItemCount; i++)
         {
-            var h = High(all, i); if (y + h > see.Top && y < see.Bottom) { var e = all.GetOrCreateElementAt(i); e.Measure(new(room.Width, h)); held.Add(e); from = Math.Min(from, i); to = i; }
+            var h = High(all, i); if (y + h > see.Top && y < see.Bottom) { var e = all.GetOrCreateElementAt(i); e.Measure(new(room.Width, h)); held.Add(e); if (on is null && VisualTreeHelper.GetParent(e) is ItemsRepeater r) on = new(r); from = Math.Min(from, i); to = i; }
             y += h;
         }
-        return new(double.IsInfinity(room.Width) ? 0 : room.Width, y);
+        Out(); return new(double.IsInfinity(room.Width) ? 0 : room.Width, y);
     }
     /// Another list altogether: Windows leaves it to the layout to give the old rows back. Without this they stay, and stand among the new ones.
     protected override void OnItemsChangedCore(VirtualizingLayoutContext all, object source, NotifyCollectionChangedEventArgs e)

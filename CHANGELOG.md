@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.7.0-beta.9
+- **Controllers, fully.** Xbox, PlayStation and Switch controllers reach every button on every page. The bottom of the window shows what each button does, with the signs of the controller you hold.
+- **Letters on the screen.** Y (triangle) opens the search with a keyboard you use with the controller. It opens in every text box.
+- **Everything with the keys.** The arrows reach everything, in boxes and small menus too, and always show where you are. F1 lists all keys and buttons.
+- **Pages open sooner.** A title you never opened shows its text, scores and buttons as soon as the first site answers, and the rest follows without moving them.
+- **Read ahead.** Stay on a cover for a moment, and its page is already being fetched.
+- **A bell for notifications.** It stands beside the search with the number of messages you have not read. Read them all, clear them all, or dismiss one at a time. "Undo" brings back what went last.
+- Fixed: Otium could close by itself when you went quickly from one section to another.
+- Fixed: a video in full screen took Otium out of full screen when it ended.
+- Fixed: the arrows changed a closed list while you only passed by.
+
+## 3.7.0-beta.8
+- **All your sites on one page.** Every site is a card with one button, and "Sync everything" does them all. Most connect with one click.
+- **Rate your way.** Stars with halves, or a score out of 10. Right under it, choose which sites get your rating.
+- **Keep my sites in step.** One switch, and what you add, rate or finish also goes to the sites you are signed in to.
+- **Much faster.** Home, lists and search open several times quicker.
+- Fixed: a newer rating on one of your sites could be replaced by an older one from Otium.
+- Fixed: "What's new" was a wall of text.
+
 ## 3.7.0-beta.7
 - Fixed: a title could stand twice under "Lately opened from the search", once from before you added it and once from after.
 - A title can be taken out of that row: with the X on its cover, from its menu, or with Delete. "Clear" empties the row.

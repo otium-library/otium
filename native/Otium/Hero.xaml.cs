@@ -22,7 +22,7 @@ public sealed partial class Hero : UserControl
 
     public Hero()
     {
-        InitializeComponent(); Root.RequestedTheme = Prefs.Theme;
+        InitializeComponent(); Strip.ItemTemplate = Look.TileT; Root.RequestedTheme = Prefs.Theme;
         Veils(Ground);
         Sleeve.SizeChanged += (_, _) => Room();
         SizeChanged += (_, e) => { if (Prefs.Light) Beside(e.NewSize.Width); Room(); Root.Clip = new RectangleGeometry { Rect = new(0, 0, e.NewSize.Width, e.NewSize.Height) }; };

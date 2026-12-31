@@ -49,10 +49,12 @@ public static class Motion
         if (!Look.Motion) return;
         var v = ElementCompositionPreview.GetElementVisual(el); v.CenterPoint = new(el.ActualSize.X / 2, el.ActualSize.Y / 2, 0); v.Scale = new(0.55f, 0.55f, 1); Spring(el, 1, 0.42f, 52);
     }
-    public static void FadeIn(UIElement el, int ms = 260, int delay = 0)
+    /// A picture can arrive after its screen was closed: then there is nothing left to fade.
+    public static void FadeIn(UIElement? el, int ms = 260, int delay = 0)
     {
-        if (!Look.Motion) return;
-        var v = ElementCompositionPreview.GetElementVisual(el); var o = v.Compositor.CreateScalarKeyFrameAnimation(); o.InsertKeyFrame(0, 0); o.InsertKeyFrame(1, 1); o.Duration = TimeSpan.FromMilliseconds(ms); o.DelayTime = TimeSpan.FromMilliseconds(delay); o.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay; v.StartAnimation("Opacity", o);
+        if (el is null || !Look.Motion) return;
+        Microsoft.UI.Composition.Visual v; try { v = ElementCompositionPreview.GetElementVisual(el); } catch (ArgumentException) { return; }        // Windows has already put it away
+        var o = v.Compositor.CreateScalarKeyFrameAnimation(); o.InsertKeyFrame(0, 0); o.InsertKeyFrame(1, 1); o.Duration = TimeSpan.FromMilliseconds(ms); o.DelayTime = TimeSpan.FromMilliseconds(delay); o.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay; v.StartAnimation("Opacity", o);
     }
     /// A bar that grows to its length, from the left or from the bottom.
     public static void Grow(FrameworkElement el, bool up = false, int delay = 0)

@@ -145,6 +145,7 @@ def _date(v):
 ANILIST_Q = """
 query ($name: String, $type: MediaType) {
   MediaListCollection(userName: $name, type: $type) {
+    user { mediaListOptions { scoreFormat } }
     lists { isCustomList entries {
       status score(format: POINT_10_DECIMAL) progress repeat updatedAt
       startedAt { year month day } completedAt { year month day }
@@ -156,6 +157,9 @@ query ($name: String, $type: MediaType) {
 }"""
 ANILIST_STATUS = {"CURRENT": "in_progress", "REPEATING": "in_progress", "PLANNING": "planned",
                   "COMPLETED": "completed", "DROPPED": "dropped", "PAUSED": "paused"}
+
+
+SCALES = DATA / "cache" / "scales.json"             # how you rate on a site that leaves that to you
 
 
 def _fuzzy(d):
@@ -196,6 +200,9 @@ def anilist(cfg):
                               headers={"Authorization": f"Bearer {key}"} if key else None))
         if doc.get("errors"):
             raise RuntimeError("AniList: " + "; ".join(e.get("message", "?") for e in doc["errors"]))
+        scale = (((doc["data"]["MediaListCollection"].get("user") or {}).get("mediaListOptions") or {}).get("scoreFormat"))
+        if scale:
+            save_json(SCALES, {**(load_json(SCALES, {}) or {}), "anilist": scale})
         seen = set()
         for lst in doc["data"]["MediaListCollection"]["lists"]:
             if lst["isCustomList"]:

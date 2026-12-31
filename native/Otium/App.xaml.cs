@@ -2,16 +2,30 @@ using Microsoft.UI.Xaml;
 
 namespace Otium;
 
-public static class Program
+public static partial class Program
 {
     /// Three ways in: by hand, by a click on a message (`otium:notice/...`), and from Windows for a moment, only to look for news.
-    [STAThread]
+    [MTAThread]
     static void Main(string[] args)
     {
+#if DEBUG
+        // The old way, to see that it still breaks: a thread .NET knows to be an STA.
+        if (Environment.GetEnvironmentVariable("EH_PUMP") is not null) { var t = new Thread(() => XamlGeneratedProgram.XamlGeneratedMain()); t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join(); return; }
+#endif
+        Plain();
         if (args is ["--news"]) { Tell.Closed(); return; }
         if (args is [var one]) Tell.Asked = Tell.Known(one);
         XamlGeneratedProgram.XamlGeneratedMain();
     }
+    /// The thread of a window has to be an STA. When .NET knows that, it lets Windows go on with other work while it waits for a lock, and a lock is held for a moment whenever used covers are cleared away.
+    /// In the middle of laying out a page, that work was a second layout inside the first, and Windows closed the app (0x8000FFFF). .NET asks only once what a thread is (`Thread.GetCurrentApartmentState`):
+    /// it asks here, and the thread becomes an STA after that. So a lock is simply waited for. In return nothing on this thread may wait for the finalizers: they need it to go on.
+    static void Plain()
+    {
+        _ = Thread.CurrentThread.GetApartmentState(); CoUninitialize(); System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(CoInitializeEx(0, 2));
+    }
+    [System.Runtime.InteropServices.LibraryImport("ole32.dll")] private static partial int CoInitializeEx(nint none, int how);
+    [System.Runtime.InteropServices.LibraryImport("ole32.dll")] private static partial void CoUninitialize();
 }
 
 public partial class App : Application

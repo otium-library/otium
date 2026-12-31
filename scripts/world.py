@@ -21,7 +21,7 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
-from core import DATA, LIBRARY, clean_title, load_config, load_json, norm_title, now_iso, save_json
+from core import DATA, LIBRARY, clean_title, load_config, load_json, norm_title, now_iso, save_json, shared, stamp
 
 KINDS = ["movie", "tv", "anime", "manga", "game", "book", "music"]
 POOL_DIR = DATA / "cache" / "world"
@@ -805,8 +805,21 @@ def refresh_async(**kw):
 
 
 def stale():
-    pools = {k: load_json(pool_path(k), {}) or {} for k in KINDS}
+    pools = {k: shared(pool_path(k), {}) or {} for k in KINDS}
     return [k for k, p in pools.items() if time.time() - p.get("at", 0) > FRESH_FOR or k == "game" and p.get("form") != OWNED]
+
+
+READY = {"for": None, "cards": []}
+
+
+def cards(lib, me):
+    """read(), worked out once for as long as your library, your answers and the lists are the same. Every section asks for it."""
+    now = (stamp(LIBRARY), json.dumps((me or {}).get("feedback") or {}, sort_keys=True), *(stamp(pool_path(k)) for k in KINDS))
+    was = READY.copy()
+    if was["for"] != now or now[0] is None:
+        was = {"for": now, "cards": read(lib, me)}
+        READY.update(was)
+    return [dict(c) for c in was["cards"]]
 
 
 def read(lib, me):
@@ -815,7 +828,7 @@ def read(lib, me):
     seen = [i for i in lib.get("items") or [] if i["medium"] == "anime" and i["status"] != "planned"]
     known, sagas, parts = {i["ids"]["anilist"] for i in seen if i["ids"].get("anilist")}, {saga(i["title"]) for i in seen}, {}
     for kind in KINDS:
-        for c in ((load_json(pool_path(kind), {}) or {}).get("cards") or {}).values():
+        for c in ((shared(pool_path(kind), {}) or {}).get("cards") or {}).values():
             if c["key"] in fb and fb[c["key"]].get("v") == "no" or have.find(c):
                 continue
             if kind == "book":                   # two catalogues, so the same book can arrive twice

@@ -184,7 +184,7 @@ def overview():
                 a["line"] = "Steam is not installed on this PC"
         if s in SENDERS:
             can = signed_in(s)
-            a.update(canSend=can or s == "simkl" and a["state"] == "ok", sends=sends(s), signIn=not can and by_click(s) and a["state"] == "ok" and s != "simkl")
+            a.update(canSend=can, sends=sends(s), signIn=not can and by_click(s) and a["state"] == "ok")
         if s in gaps and gaps[s] and a["state"] == "ok":
             a["waiting"] = len(gaps[s])
         if watch:
@@ -405,6 +405,7 @@ def simkl_begin(start):
                 C._save_simkl(res)
                 _config(lambda c: c.update(off=[x for x in c.get("off") or [] if x != "simkl"]))
                 CODES.pop("simkl", None)
+                arrived("simkl")
                 return start("simkl")
             if res.get("error") == "slow_down":
                 gap += 5
@@ -457,6 +458,7 @@ def signin_end(service, q, start=None):
     save_json(C.SECRETS / f"{service}-token.json", token)
     CODES.pop(service, None)
     _config(lambda c: c.update(off=[x for x in c.get("off") or [] if x != service]))
+    arrived(service)
     if start:
         start(service)
     return {"ok": True}
@@ -529,15 +531,20 @@ def _whole(v):
     return max(1, min(10, int(round(v))))
 
 
+def stars(it, site):
+    """The rating a site gets: yours from here, or else the one you gave elsewhere, as long as that site has none of its own."""
+    return it.get("my_rating") or (None if any(r["source"] == site for r in it.get("ratings") or []) else it.get("rating"))
+
+
 def _to_simkl(it):
-    return crosssync.push_item(it["id"])
+    return crosssync.push_item(it["id"], stars(it, "simkl"))
 
 
 def _to_anilist(it):
     if not it["ids"].get("anilist"):
         return {"ok": False, "why": "AniList has no page for this title."}
-    p, status = it.get("progress") or {}, {"completed": "COMPLETED", "in_progress": "CURRENT", "planned": "PLANNING", "paused": "PAUSED", "dropped": "DROPPED"}.get(it["status"])
-    v = {"m": int(it["ids"]["anilist"]), **({"s": status} if status else {}), **({"r": round(it["my_rating"] * 10)} if it.get("my_rating") else {}), **({"p": p["done"]} if p.get("done") and it["status"] != "planned" else {})}
+    mark, p, status = stars(it, "anilist"), it.get("progress") or {}, {"completed": "COMPLETED", "in_progress": "CURRENT", "planned": "PLANNING", "paused": "PAUSED", "dropped": "DROPPED"}.get(it["status"])
+    v = {"m": int(it["ids"]["anilist"]), **({"s": status} if status else {}), **({"r": round(mark * 10)} if mark else {}), **({"p": p["done"]} if p.get("done") and it["status"] != "planned" else {})}
     q = "mutation($m:Int,$s:MediaListStatus,$r:Int,$p:Int){SaveMediaListEntry(mediaId:$m,status:$s,scoreRaw:$r,progress:$p){id status}}"
     d = json.loads(C.http("https://graphql.anilist.co", data={"query": q, "variables": v}, headers={"Authorization": f"Bearer {token('anilist')}"}))
     return {"ok": bool((d.get("data") or {}).get("SaveMediaListEntry")), "why": "; ".join(e.get("message", "") for e in d.get("errors") or [])}
@@ -546,9 +553,9 @@ def _to_anilist(it):
 def _to_mal(it):
     if not it["ids"].get("mal"):
         return {"ok": False, "why": "MyAnimeList has no page for this title."}
-    manga, p = it["medium"] == "manga", it.get("progress") or {}
+    mark, manga, p = stars(it, "mal"), it["medium"] == "manga", it.get("progress") or {}
     status = {"completed": "completed", "in_progress": "reading" if manga else "watching", "planned": "plan_to_read" if manga else "plan_to_watch", "paused": "on_hold", "dropped": "dropped"}.get(it["status"])
-    form = {**({"status": status} if status else {}), **({"score": _whole(it["my_rating"])} if it.get("my_rating") else {}), **({"num_chapters_read" if manga else "num_watched_episodes": p["done"]} if p.get("done") else {})}
+    form = {**({"status": status} if status else {}), **({"score": _whole(mark)} if mark else {}), **({"num_chapters_read" if manga else "num_watched_episodes": p["done"]} if p.get("done") else {})}
     req = urllib.request.Request(f"https://api.myanimelist.net/v2/{'manga' if manga else 'anime'}/{int(it['ids']['mal'])}/my_list_status", data=urllib.parse.urlencode(form).encode(), method="PUT",
                                  headers={"User-Agent": C.UA, "Authorization": f"Bearer {token('mal')}", "Content-Type": "application/x-www-form-urlencoded"})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -567,10 +574,53 @@ def set_sending(service, on):
     return {"ok": True}
 
 
+def keep(on):
+    """One switch for all of them: what you do here also goes to the sites you are signed in to, and to those you sign in to later."""
+    _config(lambda c: (c.update(keep="on" if on else ""), *(c.setdefault(s, {}).update(write_through="on" if on else "") for s in SENDERS if signed_in(s) or not on)))
+    return {"ok": True}
+
+
+def in_step(service):
+    """Just signed in, and you want all your sites kept in step: this one too."""
+    if service in SENDERS and load_config().get("keep"):
+        set_sending(service, True)
+
+
+def lacks_you(service):
+    """You use this site, but have not signed in to it here: it can be read, and nothing can go there."""
+    return service in SENDERS and by_click(service) and not signed_in(service) and service not in off() and any(p.stem.split("~")[0] == service for p in SOURCES.glob("*.json"))
+
+
+def arrived(service):
+    """You have just signed in: what was waiting for exactly that goes there now."""
+    in_step(service)
+    refs = [ref for ref, sites in (load_json(SENT, {}) or {}).items() if (sites.get(service) or {}).get("state") == "signin"]
+
+    def go():
+        from actions import item
+        for n, ref in enumerate(refs):
+            it = item(ref)
+            if it and goes(service, notes(ref).get(service)):
+                if n:
+                    time.sleep(1.5)
+                if not _send(ref, service, it):
+                    break
+    if refs:
+        threading.Thread(target=go, daemon=True).start()
+
+
+def goes(site, note=None):
+    """Whether a title is taken there: the site is switched on, or you chose it for this title. Never when you switched it off for this title."""
+    note = note or {}
+    return not note.get("kept") and site in SENDERS and (sends(site) or bool(note.get("asked")) and signed_in(site) and site not in off())
+
+
 def _note(ref, site, **what):
+    """How it stands. What you chose for this title stays with it, whatever happens on the way."""
     with LOCK:
         d = load_json(SENT, {}) or {}
-        d.setdefault(ref, {})[site] = {"at": now_iso(), **what}
+        was = d.setdefault(ref, {}).get(site) or {}
+        d[ref][site] = {"at": now_iso(), **{k: was[k] for k in ("asked", "kept") if was.get(k)}, **what}
         save_json(SENT, dict(list(d.items())[-3000:]))
 
 
@@ -583,8 +633,9 @@ def _send(ref, s, it):
         r = SENDERS[s][0](it)
     except Exception as e:                      # one site failing never stops the others
         r = {"ok": False, "why": str(e)}
+    import outbox
     away = not r.get("ok") and _away(r.get("why"))
-    _note(ref, s, state="sent" if r.get("ok") else "waiting" if away else "failed", why=f"{NAME[s]} cannot be reached just now. It is sent by itself as soon as it can be." if away else plain(s, r.get("why") or ""))
+    _note(ref, s, want=outbox._want(it), state="sent" if r.get("ok") else "waiting" if away else "failed", why=f"{NAME[s]} cannot be reached just now. It is sent by itself as soon as it can be." if away else plain(s, r.get("why") or ""))
     return not away
 
 
@@ -603,7 +654,7 @@ def retry_sends():
     from actions import item
     gone, done = set(), 0
     for ref, s in waiting():
-        if s in gone or not sends(s):
+        if s in gone or not goes(s, notes(ref).get(s)):
             continue
         it = item(ref)
         if not it:                              # it has left the library meanwhile
@@ -615,11 +666,36 @@ def retry_sends():
     return done
 
 
-def spread(ref):
-    """Send one title to every site you switched on that takes its kind. Runs behind the screen; the title's page shows how it went."""
+def notes(ref):
+    return (load_json(SENT, {}) or {}).get(ref) or {}
+
+
+def choose(ref, site, on):
+    """One title, one site, on its page: take it there now, or leave that site out for this title. What is there already stays there."""
+    if on and lacks_you(site):                  # it goes there as soon as you have signed in (`arrived`)
+        _note(ref, site, state="signin", kept=False, asked=True)
+        return {"ok": True}
+    if site not in SENDERS or not signed_in(site) or site in off():
+        raise ValueError(f"sign in to {NAME.get(site, 'the site')} first")
+    if not on:
+        was = (notes(ref).get(site) or {}).get("state")
+        _note(ref, site, state=was if was == "sent" else "", kept=True, asked=False)
+        return {"ok": True}
+    _note(ref, site, state="", kept=False, asked=True)
+    spread(ref, [site])
+    return {"ok": True}
+
+
+def spread(ref, only=None):
+    """Send one title to every site it goes to and that takes its kind. Runs behind the screen; the title's page shows how it went."""
     from actions import item
-    it = item(ref)
-    todo = [s for s, (_, kinds) in SENDERS.items() if it and it["medium"] in kinds and sends(s)]
+    it, how = item(ref), notes(ref)
+    mine = [s for s, (_, kinds) in SENDERS.items() if it and it["medium"] in kinds and (only is None or s in only)]
+    todo = [s for s in mine if goes(s, how.get(s))]
+    if load_config().get("keep"):
+        for s in mine:
+            if s not in todo and not (how.get(s) or {}).get("kept") and lacks_you(s):
+                _note(ref, s, state="signin")
     if not todo:
         return []
     for s in todo:
@@ -642,8 +718,16 @@ def opened(ref, site):
     return {"ok": True}
 
 
+SCALE = {"simkl": "10", "mal": "10", "imdb": "10", "letterboxd": "5", "POINT_100": "100", "POINT_10_DECIMAL": "10", "POINT_10": "10", "POINT_5": "5w", "POINT_3": "3"}
+
+
+def scale(site):
+    """How a site counts: out of 10, out of 100, stars with halves (5) or without (5w), or three faces (3)."""
+    return SCALE.get((load_json(C.SCALES, {}) or {}).get(site) or site, "10" if site == "anilist" else "")
+
+
 def places(it, card=None):
-    """Where this title is, and what is left to do for the rest. Only sites you use are listed."""
+    """Where this title is, and what is left to do for the rest. Only sites you use are listed. `how`: send, it goes there from here; page, its page there is opened."""
     if not it:
         return []
     kind, ids, there = it["medium"], it["ids"], {s["name"] for s in it["sources"]}
@@ -651,8 +735,8 @@ def places(it, card=None):
     used = {p.stem.split("~")[0] for p in SOURCES.glob("*.json")}
     out = []
 
-    def put(site, text, state, button="", url=""):
-        out.append({k: v for k, v in {"key": site, "site": NAME[site], "text": text, "state": state, "button": button, "url": url}.items() if v})
+    def put(site, text, state, button="", url="", how="page"):
+        out.append({k: v for k, v in {"key": site, "site": NAME[site], "text": text, "state": state, "button": button, "url": url, "how": how, "on": how == "send" and goes(site, sent.get(site)), "scale": scale(site)}.items() if v})
 
     def by_hand(site, url, verb):
         """The site takes nothing from other apps: open the exact page, one click there does it."""
@@ -666,22 +750,24 @@ def places(it, card=None):
             continue
         page = {"simkl": f"https://simkl.com/{'movies' if kind == 'movie' else kind}/{ids['simkl']}" if ids.get("simkl") else "", "anilist": f"https://anilist.co/{kind}/{ids['anilist']}" if ids.get("anilist") else "", "mal": f"https://myanimelist.net/{kind}/{ids['mal']}" if ids.get("mal") else ""}[s]
         last = sent.get(s) or {}
-        if last.get("state") == "waiting" and sends(s):
-            put(s, last["why"], "waiting", "Try now")
-        elif last.get("state") == "failed" and sends(s):
-            put(s, last.get("why") or "It did not arrive", "failed", "Try again")
-        elif last.get("state") == "sending" and sends(s):
-            put(s, "Sending", "sending")
-        elif last.get("state") == "sent":
-            put(s, "Sent", "there", url=page)
-        elif s in there:
-            put(s, "It's there", "there", url=page)
-        elif sends(s):
-            put(s, "Not sent yet", "open", "Send")
-        elif signed_in(s) and s not in gone:
-            put(s, "Sending is off", "off", "Turn on")
-        elif s in used and page and s not in gone:
-            by_hand(s, page, "add it to your list")
+        state, on = last.get("state"), goes(s, last)
+        if lacks_you(s):
+            put(s, f"Sign in to {NAME[s]} once, and it goes there", "signin", "Sign in", how="signin")
+        elif not signed_in(s) or s in gone:
+            if s in there:
+                put(s, "It's there", "there", url=page)
+            elif s in used and page and s not in gone:
+                by_hand(s, page, "add it to your list")
+        elif on and state == "waiting":
+            put(s, last["why"], "waiting", "Try now", how="send")
+        elif on and state == "failed":
+            put(s, last.get("why") or "It did not arrive", "failed", "Try again", how="send")
+        elif on and state == "sending":
+            put(s, "Sending", "sending", how="send")
+        elif state == "sent" or s in there:
+            put(s, "Sent" if state == "sent" else "It's there", "there", url=page, how="send")
+        else:
+            put(s, "Not sent yet" if on else "It does not go there", "open" if on else "off", "Send", how="send")
     if kind == "movie":
         by_hand("letterboxd", f"https://letterboxd.com/tmdb/{ids['tmdb']}" if ids.get("tmdb") else f"https://letterboxd.com/imdb/{ids['imdb']}" if ids.get("imdb") else "", "add it to your watchlist" if it["status"] == "planned" else "log it")
     if kind in ("movie", "tv"):

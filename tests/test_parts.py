@@ -48,7 +48,7 @@ class Parts(unittest.TestCase):
     def test_a_later_season_is_only_suggested_after_the_one_before(self):
         pool = {c["key"]: c for c in (card("Show Season 2", 2, needs=["1"]), card("Show Season 3", 3, needs=["2"]), card("Other", 5, needs=[]), card("Old Season 2", 7), card("Old Season 3", 8), card("Extra Season 2", 9, needs=["~"]))}
         def shown(*items):
-            with mock.patch.object(W, "load_json", side_effect=lambda p, d=None: {"cards": pool} if "anime" in str(p) else {}):
+            with mock.patch.object(W, "shared", side_effect=lambda p, d=None: {"cards": pool} if "anime" in str(p) else {}):
                 return sorted(c["title"] for c in W.read({"items": list(items)}, {}))
         self.assertEqual(shown(), ["Other"])
         self.assertEqual(shown(seen("Show", 1)), ["Other", "Show Season 2"])

@@ -101,7 +101,7 @@ public sealed partial class FeatsView : UserControl
         void Next()
         {
             more.Children.Clear(); Look.Show(more, list.Count > shown); if (list.Count <= shown) return; var n = Math.Min(Step, list.Count - shown);
-            more.Children.Add(Look.Button(shown + n >= list.Count ? $"Show all {N(list.Count)}" : $"Show {n} more", "Small", () => Look.Grow(this, () => { var add = list.Skip(shown).Take(n).Select(Card).ToList(); shown += n; foreach (var c in add) cards.Children.Add(c); Motion.Cascade(add.Take(18), 0, 14, 20); Next(); (more.Children.FirstOrDefault() as Control)?.Focus(FocusState.Programmatic); })));
+            more.Children.Add(Look.Button(shown + n >= list.Count ? $"Show all {N(list.Count)}" : $"Show {n} more", "Small", () => Look.Grow(this, () => { var add = list.Skip(shown).Take(n).Select(Card).ToList(); shown += n; foreach (var c in add) cards.Children.Add(c); Motion.Cascade(add.Take(18), 0, 14, 20); Next(); (more.Children.FirstOrDefault() as Control)?.Focus(MainWindow.How); })));
         }
         Next(); Look.Put(under, string.Join(" ", new[] { left && d.Hidden > 0 ? $"{(list.Count > 0 ? $"{N(d.Hidden)} more" : N(d.Hidden))} {(d.Hidden == 1 ? "is" : "are")} hidden. Steam tells what {(d.Hidden == 1 ? "it is" : "they are")} once you have {(d.Hidden == 1 ? "it" : "them")}." : null, d.Note }.Where(s => !string.IsNullOrEmpty(s))));
     }
@@ -116,7 +116,7 @@ public sealed partial class FeatsView : UserControl
         var foot = new TextBlock { Text = line, FontSize = 12.5, Margin = new(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Opacity = few && f.Done ? 1 : 0.7 }; if (few && f.Done) foot.Foreground = new SolidColorBrush(Prefs.On(Prefs.Accent, 4.6)); if (foot.Text != "") words.Children.Add(foot);
         ToolTipService.SetToolTip(g, f.Text == "" ? f.Title : $"{f.Title}\n{f.Text}"); _ = Lay(icon, f.Icon); return g;
     }
-    static async Task Lay(Image to, string? url) { if (await Art.Load(url, 64, null, 64) is not { } pic) return; to.Source = pic; Motion.FadeIn((UIElement)to.Parent, 240); }
+    static async Task Lay(Image to, string? url) { if (await Art.Load(url, 64, null, 64) is not { } pic) return; to.Source = pic; Motion.FadeIn(to.Parent as UIElement, 240); }
 
     public void Sleep() { asleep = true; cards.Children.Clear(); more.Children.Clear(); }
     public void Wake() { if (!asleep) return; asleep = false; if (data is not null) Draw(); _ = Fresh(); }

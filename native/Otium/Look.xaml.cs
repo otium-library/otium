@@ -23,8 +23,8 @@ public sealed partial class Look : ResourceDictionary
     public Look() => InitializeComponent();
     const DynamicallyAccessedMemberTypes All = DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.NonPublicConstructors;
     public static Style Of(string key) => (Style)Application.Current.Resources[key];
-    public static DataTemplate TileT => (DataTemplate)Application.Current.Resources["TileT"];
-    public static DataTemplate RowT => (DataTemplate)Application.Current.Resources["RowT"];
+    public static Maker TileT => new();                                  // a new one for every list
+    public static Maker RowT => new() { Of = "RowT" };
     public static FontFamily Poster => (FontFamily)Application.Current.Resources["Poster"];
 
     /// In the dark the big picture fades into the page. In the light it ends in an edge, and what follows keeps its distance from that.
@@ -54,18 +54,22 @@ public sealed partial class Look : ResourceDictionary
     void OnTileFocus(object sender, RoutedEventArgs e)
     {
         if (At(sender) is not { } t || t.Shape == "thumb" || ((Control)sender).FocusState is FocusState.Pointer or FocusState.Unfocused) return;
-        t.Chosen = true;
+        t.Chosen = true; Soon(t);
         if (MainWindow.Now.Walking) ((UIElement)sender).StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = Motion });
     }
-    void OnTileBlur(object sender, RoutedEventArgs e) { if (At(sender) is { } t && t.Shape != "thumb") t.Chosen = false; }
+    void OnTileBlur(object sender, RoutedEventArgs e) { if (At(sender) is { } t && t.Shape != "thumb") { t.Chosen = false; if (near == t) { near = null; dwell?.Stop(); } } }
     static DispatcherTimer? dwell; static Tile? near;
     void OnTileEnter(object sender, PointerRoutedEventArgs e)
     {
         if (At(sender) is not { } t) return;
-        Otium.Motion.Spring((UIElement)sender, t.Shape is "thumb" ? 1.08f : 1.045f); near = t; Hands((UIElement)sender, t);
-        // Someone who stays on a cover is about to open it: its page is fetched to disk meanwhile. AniList counts every question, so not from there.
-        if (t.IsTitle && t.Theirs is null && t.Key is { } k && !k.StartsWith("anilist")) { dwell ??= Dwell(); dwell.Stop(); dwell.Start(); }
-        static DispatcherTimer Dwell() { var d = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) }; d.Tick += async (_, _) => { d.Stop(); if (near is { Key: { } key }) await Engine.Get("page?full=1&key=" + Uri.EscapeDataString(key), Wire.Default.TitleData); }; return d; }
+        Otium.Motion.Spring((UIElement)sender, t.Shape is "thumb" ? 1.08f : 1.045f); Soon(t); Hands((UIElement)sender, t);
+    }
+    /// Someone who stays on a cover, with the mouse, the keys or a controller, is about to open it: the engine reads its page meanwhile, and says no when it has asked the sites enough.
+    static void Soon(Tile t)
+    {
+        near = t; if (!t.IsTitle || t.Theirs is not null || t.Id is null && t.Key is null) return;
+        if (dwell is null) { dwell = new() { Interval = TimeSpan.FromMilliseconds(260) }; dwell.Tick += (_, _) => { dwell.Stop(); if (near is { } n) _ = Engine.Get("ready?" + (n.Id is { } i ? "id=" + Uri.EscapeDataString(i) + "&" : "") + (n.Key is { } k ? "key=" + Uri.EscapeDataString(k) : ""), Wire.Default.Answer); }; }
+        dwell.Stop(); dwell.Start();
     }
     /// What the mouse can do on a cover without opening it.
     internal static void Hands(UIElement tile, Tile t)
@@ -124,7 +128,7 @@ public sealed partial class Look : ResourceDictionary
         {
             foreach (var (v, l) in new[] { ("planned", ""), ("in_progress", game ? "Playing" : read ? "Reading" : "Watching"), ("completed", game ? "Finished" : read ? "Read" : "Watched"), ("paused", "On hold"), ("dropped", "Dropped") })
                 if (l != "") Item(One(l, () => _ = Quick(t, new Ask { Op = "set", Status = v }, $"{t.Title}: {l.ToLower()}")));
-            var rate = new MenuFlyoutSubItem { Text = "Rate it" }; for (var n = 10; n > 0; n--) { var v = n; rate.Items.Add(One(n.ToString(), () => _ = Quick(t, new Ask { Op = "set", Rating = v }, $"You gave {t.Title} {v}"))); } Item(rate);
+            var rate = new MenuFlyoutSubItem { Text = "Rate it" }; for (var n = 10; n > 0; n--) { var v = n; rate.Items.Add(One(RatingView.Say(v), () => _ = Quick(t, new Ask { Op = "set", Rating = v }, $"You gave {t.Title} {RatingView.Say(v)}"))); } Item(rate);
         }
         if (t.Seat is { } place)
         {
@@ -140,8 +144,10 @@ public sealed partial class Look : ResourceDictionary
         return m;
     }
 
+    static partial void Settle(UIElement e, ItemsRepeater on);           // test builds watch where it goes
     public static async void Ready(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs e)
     {
+        Settle(e.Element, sender);
         if (sender.ItemsSource is not IReadOnlyList<Tile> list || e.Index >= list.Count) return;
         var (t, el, nth) = (list[e.Index], e.Element, e.Index);        // Windows uses the same message for the next tile, so nothing may be read from it after the wait
         ((FrameworkElement)el).DataContext = t; t.Holder = el;
@@ -170,6 +176,7 @@ public sealed partial class Look : ResourceDictionary
     /// A row rises into place the first time it is seen.
     public static void RowReady(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs e)
     {
+        Settle(e.Element, sender);
         if (sender.ItemsSource is not IReadOnlyList<Row> all || e.Index >= all.Count) return;
         var r = all[e.Index]; if (r.Shown) { if (Motion) Otium.Motion.Rest(e.Element); return; }
         r.Shown = true; Otium.Motion.Enter(e.Element, 0, 30, Environment.TickCount64 - r.Born < 900 ? Math.Min(e.Index, 4) * 70 : 0, 520);

@@ -192,7 +192,7 @@ public sealed class AppState
 /// What was chosen in Settings. The engine keeps it and sees to it that every value is a good one.
 public sealed class LookData
 {
-    public string Theme { get; set; } = "dark"; public string Accent { get; set; } = "#FFB454"; public string Page { get; set; } = "picture"; public string Covers { get; set; } = "medium"; public string Motion { get; set; } = "windows"; public string Links { get; set; } = "app";
+    public string Theme { get; set; } = "dark"; public string Accent { get; set; } = "#FFB454"; public string Page { get; set; } = "picture"; public string Covers { get; set; } = "medium"; public string Motion { get; set; } = "windows"; public string Links { get; set; } = "app"; public string Scale { get; set; } = "5";
     public string Start { get; set; } = "home"; public bool Turn { get; set; } = true; public bool Spoilers { get; set; } public bool Fun { get; set; } = true; public List<string> Rows { get; set; } = []; public List<string> Off { get; set; } = [];
 }
 public sealed class HomeRow { public string Key { get; set; } = ""; public string Label { get; set; } = ""; public string Kind { get; set; } = ""; }
@@ -202,7 +202,7 @@ public sealed class ListData
     public bool Search { get; set; } public List<Tile> Tiles { get; set; } = []; public bool More { get; set; } public string? Error { get; set; }
 }
 public sealed class SearchData { public string Q { get; set; } = ""; public Tile? Best { get; set; } public List<Row> Rows { get; set; } = []; public List<string> Recent { get; set; } = []; public bool More { get; set; } public List<string> Missing { get; set; } = []; public bool People { get; set; } public string Problem { get; set; } = ""; public string? Error { get; set; } }
-public sealed class Spot { public string Key { get; set; } = ""; public string Site { get; set; } = ""; public string Text { get; set; } = ""; public string State { get; set; } = ""; public string? Button { get; set; } public string? Url { get; set; } }
+public sealed class Spot { public string Key { get; set; } = ""; public string Site { get; set; } = ""; public string Text { get; set; } = ""; public string State { get; set; } = ""; public string? Button { get; set; } public string? Url { get; set; } public string How { get; set; } = "page"; public bool On { get; set; } public string Scale { get; set; } = ""; }
 public sealed class TitleData
 {
     public string? Id { get; set; } public string? Key { get; set; } public string Kind { get; set; } = ""; public string Title { get; set; } = ""; public string? Meta { get; set; } public string? Why { get; set; }
@@ -215,8 +215,8 @@ public sealed class TitleData
     public List<Choice> Scores { get; set; } = []; public List<Choice> Genres { get; set; } = []; public List<Choice> Needs { get; set; } = []; public string? NeedsTitle { get; set; } public string? Themes { get; set; } public string? Story { get; set; } public string? StoryTitle { get; set; } public string? Play { get; set; } public string? Find { get; set; }
     public string CastTitle { get; set; } = "Cast"; public List<Tile> Makers { get; set; } = []; public List<Tile> Badges { get; set; } = []; public List<Tile> Videos { get; set; } = []; public List<Tile> Reviews { get; set; } = []; public List<Tile> Posters { get; set; } = []; public string PostersTitle { get; set; } = "Posters";
     public List<Tile> Songs { get; set; } = []; public string? SongsTitle { get; set; } public List<Tile> Top { get; set; } = []; public string? TopTitle { get; set; } public bool HasEpisodes { get; set; } public bool HasFeats { get; set; }
-    /// Part: one of the catalogues was away, so something may be missing.
-    public string? Feedback { get; set; } public bool Part { get; set; } public bool Loading { get; set; } public bool Wait { get; set; } public string? Error { get; set; }
+    /// Part: one of the catalogues was away, so something may be missing. More: the number of this state of a page that is still being read.
+    public string? Feedback { get; set; } public bool Part { get; set; } public int More { get; set; } public bool Loading { get; set; } public bool Wait { get; set; } public string? Error { get; set; }
 
     /// Everything about you and this title. The rest of the page is about the title alone.
     public void Own(TitleData t)
@@ -288,7 +288,10 @@ public sealed class Account
     /// The page where the site gives you your file, and what of it has arrived while the Downloads folder is watched.
     /// Easy: one click is enough, or none. Found: what an app on this PC already knows, so nothing is typed.
     public bool Easy { get; set; } public string Found { get; set; } = ""; public string Fetch { get; set; } = ""; public bool Watching { get; set; } public List<string> Got { get; set; } = []; public List<string> Left { get; set; } = [];
+    /// The card: its one line, and its one button (Do, what it says; Act, what it does). Todo: what this site does not have yet, with a few of the names.
+    public string Short { get; set; } = ""; public string Act { get; set; } = ""; public string Do { get; set; } = ""; public int Todo { get; set; } public List<string> Names { get; set; } = []; public string Kind { get; set; } = ""; public string Url { get; set; } = ""; public string Path { get; set; } = "";
 }
+public sealed class SitesData { public List<Account> Sites { get; set; } = []; public int Todo { get; set; } public bool Keep { get; set; } public bool Busy { get; set; } public List<string> Senders { get; set; } = []; public string? Error { get; set; } }
 /// Online sync: whether it is offered at all, who is signed in, and the PCs that share the library.
 public sealed class CloudData
 {
@@ -327,7 +330,7 @@ public sealed class FunData
     public List<Choice> Kinds { get; set; } = []; public List<Choice> Moods { get; set; } = []; public List<Choice> Duel { get; set; } = []; public List<Choice> Guess { get; set; } = []; public bool Songs { get; set; }
     public int Best { get; set; } [JsonPropertyName("best_song")] public int BestSong { get; set; } public List<Tile> Winners { get; set; } = []; public List<string> Two { get; set; } = []; public string Scene { get; set; } = ""; public string Record { get; set; } = ""; public string? Error { get; set; }
 }
-/// Update my sites: what goes by itself, what goes in a file, and what you do by hand.
+/// Your sites: what goes by itself, what goes in a file, and what you do by hand.
 public sealed class OutboxData
 {
     public List<Sender> Sends { get; set; } = []; public bool Trying { get; set; } public List<Parcel> Files { get; set; } = []; public List<Tile> Cards { get; set; } = []; public int Rate { get; set; } public int Watch { get; set; } public string Show { get; set; } = "";
@@ -360,10 +363,10 @@ public sealed class Ask
     public bool? Favorite { get; set; } public string? Notes { get; set; } public string? Service { get; set; } public string? Value { get; set; } public string? Path { get; set; } public bool? On { get; set; }
     public string? Name { get; set; } public List<string>? Kinds { get; set; } public List<string>? Keys { get; set; } public bool? Welcomed { get; set; } public string? Kind { get; set; } public int? N { get; set; }
     public string? Bio { get; set; } public string? Pic { get; set; } public string? Banner { get; set; } public string? Theme { get; set; } public string? Accent { get; set; } public string? Page { get; set; } public string? Covers { get; set; } public string? Motion { get; set; }
-    public string? Links { get; set; } public string? Start { get; set; } public bool? Turn { get; set; } public bool? Spoilers { get; set; } public List<string>? Rows { get; set; } public List<string>? Off { get; set; } public string? Tier { get; set; } public string? List { get; set; } public string? Ref { get; set; } public bool? Fun { get; set; } public string? Game { get; set; }
+    public string? Links { get; set; } public string? Scale { get; set; } public string? Start { get; set; } public bool? Turn { get; set; } public bool? Spoilers { get; set; } public List<string>? Rows { get; set; } public List<string>? Off { get; set; } public string? Tier { get; set; } public string? List { get; set; } public string? Ref { get; set; } public bool? Fun { get; set; } public string? Game { get; set; }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(Section)), JsonSerializable(typeof(AppState)), JsonSerializable(typeof(ListData)), JsonSerializable(typeof(SearchData)), JsonSerializable(typeof(TitleData)), JsonSerializable(typeof(ProfileData)),
- JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(TheirsData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(TierLists)), JsonSerializable(typeof(TierPage)), JsonSerializable(typeof(TierFill)), JsonSerializable(typeof(TierWho)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
+ JsonSerializable(typeof(AccountsData)), JsonSerializable(typeof(SitesData)), JsonSerializable(typeof(CloudData)), JsonSerializable(typeof(PublicData)), JsonSerializable(typeof(OtherData)), JsonSerializable(typeof(TheirsData)), JsonSerializable(typeof(UrlAnswer)), JsonSerializable(typeof(Pulse)), JsonSerializable(typeof(NewsData)), JsonSerializable(typeof(NoticeData)), JsonSerializable(typeof(NoticeAnswer)), JsonSerializable(typeof(EpisodeData)), JsonSerializable(typeof(FeatsData)), JsonSerializable(typeof(UpdateData)), JsonSerializable(typeof(CoverData)), JsonSerializable(typeof(FunData)), JsonSerializable(typeof(SpinData)), JsonSerializable(typeof(QuizData)), JsonSerializable(typeof(OutboxData)), JsonSerializable(typeof(TierLists)), JsonSerializable(typeof(TierPage)), JsonSerializable(typeof(TierFill)), JsonSerializable(typeof(TierWho)), JsonSerializable(typeof(Row)), JsonSerializable(typeof(Answer)), JsonSerializable(typeof(Ask))]
 public sealed partial class Wire : JsonSerializerContext { }

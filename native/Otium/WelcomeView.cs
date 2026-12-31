@@ -54,7 +54,7 @@ public sealed partial class WelcomeView : UserControl, IScreen
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Margin = new(0, 0, 0, 4), Children = { Look.Mark(34), Look.Caps("Otium", 40) } }, Big("Everything you watch, play, read and hear"), Words("Your films, series, anime, games, manga, books and music in one place, with where you left off and what to try next. It stays on this PC."), box, new TextBlock { Text = "What are you into?", Style = Look.Of("Head"), Margin = new(0, 10, 0, -6) }, AccountsView.Kinds(k => kinds = k), new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 14, 0, 0), Children = { Lead("Continue", Next) } } },
         };
         if (MainWindow.Now.State.Cloud) ((StackPanel)stage.Child).Children.Add(Elsewhere());
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => box.Focus(FocusState.Programmatic));
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => box.Focus(MainWindow.How));
     }
     /// Somebody who has Otium on another PC skips all of this: one sign-in, and the library is here.
     StackPanel Elsewhere()
@@ -76,8 +76,8 @@ public sealed partial class WelcomeView : UserControl, IScreen
     {
         wall.ItemsSource = null; left = true;
         var all = new StackPanel { Spacing = 14, MaxWidth = 980, Margin = new(56, 76, 56, 60), HorizontalAlignment = HorizontalAlignment.Left };
-        all.Children.Add(Big("Do you keep lists somewhere?")); all.Children.Add(Words("Connect the sites you use and everything in them comes here. One is enough to start, and none is fine too: you can always do this later in Settings."));
-        all.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new(0, 6, 0, 10), Children = { Lead("Continue", Love), Look.Button("Back", "Act", Hello) } }); all.Children.Add(new AccountsView());
+        all.Children.Add(Big("Do you keep lists somewhere?")); all.Children.Add(Words("Click the ones you use and accept there. One is enough to start, and none is fine too: you can always do this later."));
+        all.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new(0, 6, 0, 10), Children = { Lead("Continue", Love), Look.Button("Back", "Act", Hello) } }); all.Children.Add(new AccountsView(true));
         stage.Child = new ScrollViewer { Content = all, IsTabStop = false };
     }
     async void Love()

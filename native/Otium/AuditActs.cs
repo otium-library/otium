@@ -133,7 +133,7 @@ public sealed partial class MainWindow
             await Lst($"kind={k}&src=find"); var name = $"rate {k} while its details are still coming"; if (Shown_(t => t.Id is null) is not { } t) { Note("broke", name, name + ": nothing to open"); return; }
             Page(t); if (!await Tap("Rate it 10 of 10", name)) return;
             if (!Says("Getting the details")) Note("broke", name + "2", name + ": the details were there already, so this proves nothing");
-            var ms = await Until(() => Says("You gave it 10") && Toast.Visibility == Visibility.Visible | true && Under<TextBlock>(view!).Any(x => x.Text == "You gave it 10"), 12000);
+            var ms = await Until(() => Says("You gave it " + RatingView.Say(10)) && Toast.Visibility == Visibility.Visible | true && Under<TextBlock>(view!).Any(x => x.Text == "You gave it " + RatingView.Say(10)), 12000);
             if (ms < 0 || ms > 150) Note("slow", name, $"{name}: the page shows it {(ms < 0 ? "not within 12 s" : $"after {ms} ms")}");
             for (var i = 0; i < 80; i++) { await Task.Delay(120); if (Under<TextBlock>(view!).Any(x => x.Text == "Not rated yet")) { Note("lost", name, $"{name}: \"Not rated yet\" comes back after {i * 120} ms"); break; } }
             if (Knob("Add to plan") is not null || Knob("Add to wishlist") is not null) Note("out of date", name + "3", name + ": still offers to add it");
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
             await Sect("movie"); Tile? a = null; foreach (var t in Under<Button>(view!).Select(b => b.DataContext as Tile).OfType<Tile>().Where(t => t is { IsTitle: true, Id: not null, Shape: not "thumb" }).ToList()) if (await Engine.Get("page?id=" + Uri.EscapeDataString(t.Id!), Wire.Default.TitleData) is { Status: "planned" }) { a = t; break; }
             if (a is null) Note("broke", "menu", "no planned film on the shelf"); else { if (Pick_(a, "Watched")) await Same("watched in the menu", () => new SectionView("movie")); Gone(a, "watched in the menu", "On your plan"); }
             if (Shown_(t => t.Id is null && t.Key is not null) is { } b) { if (Pick_(b, "Add to plan")) await Same("added in the menu", () => new SectionView("movie")); OnToast(this, new()); await Same("added in the menu, taken back", () => new SectionView("movie")); }
-            await Lst("kind=tv&src=mine"); if (Shown_(_ => true) is { } c) { if (Pick_(c, "4", "Rate it")) await Same("rated in the menu of a list", () => new ListView_("kind=tv&src=mine")); }
+            await Lst("kind=tv&src=mine"); if (Shown_(_ => true) is { } c) { if (Pick_(c, RatingView.Say(4), "Rate it")) await Same("rated in the menu of a list", () => new ListView_("kind=tv&src=mine")); }
         });
         if (On("deep")) await Do_("deep", async () =>
         {
@@ -258,8 +258,8 @@ public sealed partial class MainWindow
         // Many draws in a row must not eat the memory.
         if (On("spins")) await Do_("spins", async () =>
         {
-            static long Use() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 >> 20; }
-            Go("fun"); await Task.Delay(4000); var use = new List<long> { Use() }; for (var i = 0; i < 9 && view is FunView f; i++) { if (await Until(() => !f.Peek.Busy, 9000) < 0) break; f.Key(Windows.System.VirtualKey.Space); if (f.Peek.Busy == false) Hit(Under<Button>(f).First(b => b.Content as string is "Shuffle" or "Shuffle again")); await Until(() => !f.Peek.Busy && f.Peek.Won is not null, 9000); await Task.Delay(700); if (i % 3 == 2) use.Add(Use()); }
+            static async Task<long> Use() { await Task.Run(() => { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }); using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 >> 20; }
+            Go("fun"); await Task.Delay(4000); var use = new List<long> { await Use() }; for (var i = 0; i < 9 && view is FunView f; i++) { if (await Until(() => !f.Peek.Busy, 9000) < 0) break; f.Key(Windows.System.VirtualKey.Space); if (f.Peek.Busy == false) Hit(Under<Button>(f).First(b => b.Content as string is "Shuffle" or "Shuffle again")); await Until(() => !f.Peek.Busy && f.Peek.Won is not null, 9000); await Task.Delay(700); if (i % 3 == 2) use.Add(await Use()); }
             Must(use.Count == 4 && use[^1] - use[1] < 60, $"nine draws: {string.Join(", ", use)} MB");
         });
         // Every choice in Settings, chosen as a person would, and then the screens that were open behind it.

@@ -23,7 +23,7 @@ import images
 import patches
 import prefs
 import world as W
-from core import DATA, clean_title, load_json, save_json
+from core import DATA, clean_title, load_json, save_json, shared
 
 MODES = ("home", *W.KINDS)
 NAMES = {"movie": "Movies", "tv": "TV", "anime": "Anime", "game": "Games", "manga": "Manga", "book": "Books", "music": "Music", "learning": "Courses"}
@@ -567,9 +567,9 @@ def find(key, radar_file):
     if not key:
         return None
     for kind in W.KINDS:
-        c = ((load_json(W.pool_path(kind), {}) or {}).get("cards") or {}).get(key)
+        c = ((shared(W.pool_path(kind), {}) or {}).get("cards") or {}).get(key)
         if c:
-            return c
+            return dict(c)
     import me
     radar = load_json(radar_file, {}) or {}
     rest = (me.load().get("daily") or {}).get("cards", []) + (radar.get("unfinished") or []) + [e.get("card") or {} for e in radar.get("events") or []]

@@ -18,7 +18,7 @@ import recent
 import shelves as S
 import tunes
 import world as W
-from core import LIBRARY, SYNC_LOG, load_config, load_json
+from core import LIBRARY, SYNC_LOG, load_config, load_json, shared
 
 PAGE = 150
 STATUS = {"movie": {"planned": "Plan to watch", "in_progress": "Watching", "completed": "Watched", "paused": "On hold", "dropped": "Dropped"},
@@ -34,7 +34,7 @@ def tmdb_key():
 
 
 def library():
-    return load_json(LIBRARY, {}) or {"items": []}
+    return shared(LIBRARY, {}) or {"items": []}
 
 
 def _tile(c, by_id, taste, extra=None):
@@ -356,6 +356,24 @@ def also(q):
     return {"rows": [{"title": name, "shape": "tall", "tiles": [_tile({**W.dress(c, taste), "in": have.find(c)}, by_id, taste, c.get("as")) for c in cards if c["key"] not in no or have.find(c)]} for name, cards in people.also(q["key"], tmdb_key())]}
 
 
+ASKED: list = []                        # when pages were read ahead
+
+
+def ready(q):
+    """You rest on a cover: its page is read already, so that it is there when you open it. A few a minute; the sites are not ours."""
+    key = q.get("key")
+    it = next((i for i in library()["items"] if i["id"] == q["id"]), None) if q.get("id") else None
+    if it:
+        key = lookup.key_for(it, tmdb_key()) or lookup.found(it)[0] or key
+    now = time.time()
+    ASKED[:] = [(t, k) for t, k in ASKED if now - t < 60]
+    if not key or not lookup.KEY.match(key) or key.startswith("tmdb") and not tmdb_key() or lookup._kept(key)[1] or lookup.RUNNING or len(ASKED) >= 12 or key.startswith("anilist") and sum(k.startswith("anilist") for _, k in ASKED) >= 4:
+        return {"ok": False}
+    ASKED.append((now, key))
+    lookup.begin(key, tmdb_key())
+    return {"ok": True}
+
+
 def _back(it, card, whole, tile):
     """The big picture a title usually has."""
     ex, kind = (it or {}).get("extra") or {}, (it or card)["medium"]
@@ -419,7 +437,7 @@ def title(q, places=None):
     kept = load_json(lookup.DETAILS / f"{key}.json", None) if known_page else None
     if q.get("full") and known_page or kept and kept.get("form") == lookup.FORM and not kept.get("part") and time.time() - kept["at"] < lookup.KEEP:         # read lately: whole at the first look
         try:
-            full = lookup.title(key, tmdb_key())
+            full = lookup.title(key, tmdb_key(), int(q["seen"]) if q.get("seen") else None)
         except (RuntimeError, ValueError, KeyError, TypeError, IndexError):
             full = lookup._quiet(lookup.spare, it or card)
             key = full["card"]["key"] if full else key      # the episodes and what is similar come from there too
@@ -515,8 +533,10 @@ def title(q, places=None):
         out["hear"] = key[7:]
     out["feedback"] = (mine["feedback"].get(key) or {}).get("v")
     out["places"] = places(it, card) if places else []
-    out["loading"] = not full and (known_page or not tried)
-    if full and (whole or {}).get("part"):
+    if whole.get("more"):                                # more is on its way: the page asks again, with this number
+        out["more"] = whole["more"]
+    out["loading"] = bool(whole.get("more")) or not full and (known_page or not tried)
+    if full and whole.get("part") and not whole.get("more"):
         out["part"] = True
     return S._clean(out)
 

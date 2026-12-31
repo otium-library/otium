@@ -26,10 +26,11 @@ public static class Tiers
     static Flyout? open;
     /// The controller's way back closes the sheet, not the page behind it.
     public static bool Shut() { if (open is not { } fly) return false; open = null; fly.Hide(); return true; }
-    internal static Flyout Sheet(FrameworkElement at, UIElement inside, double wide, Func<Control?> first)
+    internal static Flyout Sheet(FrameworkElement at, UIElement inside, double wide, Func<Control?> first, FlyoutPlacementMode place = FlyoutPlacementMode.Bottom)
     {
-        var fly = new Flyout { Content = inside, Placement = FlyoutPlacementMode.Bottom, FlyoutPresenterStyle = new Style(typeof(FlyoutPresenter)) { BasedOn = Look.Of("Sheet"), Setters = { new Setter(FrameworkElement.RequestedThemeProperty, Prefs.Theme), new Setter(FrameworkElement.MaxWidthProperty, wide), new Setter(Control.PaddingProperty, new Thickness(18)) } } };
-        fly.Opened += (_, _) => first()?.Focus(at is Control { FocusState: FocusState.Pointer } ? FocusState.Programmatic : FocusState.Keyboard); fly.Closed += (_, _) => { if (open == fly) open = null; };
+        var fly = new Flyout { Content = inside, Placement = place, FlyoutPresenterStyle = new Style(typeof(FlyoutPresenter)) { BasedOn = Look.Of("Sheet"), Setters = { new Setter(FrameworkElement.RequestedThemeProperty, Prefs.Theme), new Setter(FrameworkElement.MaxWidthProperty, wide), new Setter(Control.PaddingProperty, new Thickness(18)) } } };
+        if (inside is Fit) foreach (var off in new[] { new Setter(ScrollViewer.VerticalScrollModeProperty, ScrollMode.Disabled), new Setter(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled) }) fly.FlyoutPresenterStyle.Setters.Add(off);      // its list scrolls, not the sheet around it
+        fly.Opened += (_, _) => first()?.Focus(at is Control { FocusState: FocusState.Pointer } ? MainWindow.How : FocusState.Keyboard); fly.Closed += (_, _) => { if (open == fly) open = null; };
         open = fly; fly.ShowAt(at); return fly;
     }
 
@@ -93,13 +94,26 @@ public static class Tiers
         var box = Field("Name of a new tier list"); AutomationProperties.SetName(box, "Name of a new tier list"); var busy = false; var wrong = new TextBlock { FontSize = 13, Opacity = 0.86, Visibility = Visibility.Collapsed };
         async void Make()
         {
-            if (busy || box.Text.Trim() == "") { box.Focus(FocusState.Programmatic); return; } busy = true; var name = box.Text.Trim(); var (made, bad) = await New(name); busy = false; Look.Put(wrong, bad); if (made is null) return;
-            box.Text = ""; Look.Show(none, false); Row(new TierList { Id = made, Name = name }, true); MainWindow.Now.Ranked(); first?.Focus(FocusState.Programmatic);
+            if (busy || box.Text.Trim() == "") { box.Focus(MainWindow.How); return; } busy = true; var name = box.Text.Trim(); var (made, bad) = await New(name); busy = false; Look.Put(wrong, bad); if (made is null) return;
+            box.Text = ""; Look.Show(none, false); Row(new TierList { Id = made, Name = name }, true); MainWindow.Now.Ranked(); first?.Focus(MainWindow.How);
         }
         var make = Look.Button("Create", "Act", Make); box.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) { e.Handled = true; Make(); } }; Look.Show(none, d.Lists.Count == 0);
         var foot = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new(), new() { Width = GridLength.Auto } }, Children = { box, make } }; Grid.SetColumn(make, 1);
-        Sheet(at, new StackPanel { Width = 490, Spacing = 16, Children = { new TextBlock { Text = title, Style = Look.Of("Head"), TextTrimming = TextTrimming.CharacterEllipsis }, none, new ScrollViewer { Content = rows, MaxHeight = 330, Padding = new(4, 4, 14, 4), Margin = new(-4, 0, -14, 0), Visibility = Visibility.Visible }, new Border { Height = 1, Background = Look.Ink(0x1C) }, foot, wrong } }, 550, () => first ?? box);
+        Sheet(at, new Fit { Width = 490, Spacing = 16, Children = { new TextBlock { Text = title, Style = Look.Of("Head"), TextTrimming = TextTrimming.CharacterEllipsis }, none, new ScrollViewer { Content = rows, MaxHeight = 330, Padding = new(4, 4, 14, 4), Margin = new(-4, 0, -14, 0), Visibility = Visibility.Visible }, new Border { Height = 1, Background = Look.Ink(0x1C) }, foot, wrong } }, 550, () => first ?? box);
     }
+}
+
+/// One under the other, like a StackPanel, but never higher than there is room for: the list in it gets what the rest leaves, and is the only thing that scrolls.
+public sealed partial class Fit : Panel
+{
+    public double Spacing;
+    protected override Size MeasureOverride(Size room)
+    {
+        double wide = 0, tall = 0; var n = 0;
+        foreach (var c in Children.OrderBy(c => c is ScrollViewer)) { if (c.Visibility == Visibility.Collapsed) continue; if (n++ > 0) tall += Spacing; c.Measure(new(room.Width, c is ScrollViewer ? Math.Max(0, room.Height - tall) : double.PositiveInfinity)); wide = Math.Max(wide, c.DesiredSize.Width); tall += c.DesiredSize.Height; }
+        return new(wide, tall);
+    }
+    protected override Size ArrangeOverride(Size room) { var y = 0.0; foreach (var c in Children) if (c.Visibility == Visibility.Visible) { c.Arrange(new(0, y, room.Width, c.DesiredSize.Height)); y += c.DesiredSize.Height + Spacing; } return room; }
 }
 
 /// Parts of one size, as many beside each other as there is room for, together as wide as the page.
@@ -143,7 +157,7 @@ public sealed partial class TiersView : UserControl, IScreen
     void Draw()
     {
         var held = XamlRoot is not null && FocusManager.GetFocusedElement(XamlRoot) is Button { Tag: string at } ? at : null; var first = board.Children.Count == 0; board.Children.Clear(); foreach (var l in all) board.Children.Add(Card(l)); if (first) Motion.Cascade(board.Children, 0, 18, 40);
-        if (held is not null) (board.Children.OfType<Button>().FirstOrDefault(b => (string)b.Tag == held))?.Focus(FocusState.Programmatic);
+        if (held is not null) (board.Children.OfType<Button>().FirstOrDefault(b => (string)b.Tag == held))?.Focus(MainWindow.How);
     }
     Button Card(TierList l)
     {
@@ -162,7 +176,7 @@ public sealed partial class TiersView : UserControl, IScreen
     /// The cover, with the name in its place as long as there is none.
     internal static async Task Paint(Image img, TextBlock name, Tile t, double wide, double tall) { if (await Art.Load(t.Cover, (int)wide, null, tall) is not { } pic) return; Look.Wear(img, name, pic, false); Motion.FadeIn(img); }
     public Task Fresh() => Load();
-    public void Land() { if (board.Children.FirstOrDefault() is Control c) c.Focus(FocusState.Programmatic); else if (start.Visibility == Visibility.Visible) start.Focus(FocusState.Programmatic); }
+    public void Land() { if (board.Children.FirstOrDefault() is Control c) c.Focus(MainWindow.How); else if (start.Visibility == Visibility.Visible) start.Focus(MainWindow.How); }
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; board.Children.Clear(); }
     public void Wake() { if (!asleep) return; asleep = false; Draw(); foreach (var c in board.Children) Motion.Rest(c); UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }
@@ -321,7 +335,7 @@ public sealed partial class TierView : UserControl, IScreen
     {
         if (drag is not { } t || home is null) return; edge.Stop(); var (gone, back, at) = (over && keep, home, homeAt); drag = null; home = null; over = false; air.Children.Clear(); ghost = null; Look.Show(bin, false);
         if (On(t) is not { } on) return; if (!keep || gone) { Shift(t, on, back, at); on = back; }
-        foreach (var s in shelves) s.Line.MinHeight = Low; UpdateLayout(); foreach (var s in shelves) for (var i = 0; i < s.Tiles.Count; i++) if (s.Grid.TryGetElement(i) is { } el) { Dim(el, false); Glide(el, false); if (s.Tiles[i] == t && keep && !gone) { Motion.Pop(el); (el as Control)?.Focus(FocusState.Programmatic); } }
+        foreach (var s in shelves) s.Line.MinHeight = Low; UpdateLayout(); foreach (var s in shelves) for (var i = 0; i < s.Tiles.Count; i++) if (s.Grid.TryGetElement(i) is { } el) { Dim(el, false); Glide(el, false); if (s.Tiles[i] == t && keep && !gone) { Motion.Pop(el); (el as Control)?.Focus(MainWindow.How); } }
         Tell(); if (!keep) return; if (gone) { _ = Put(t, "", null, false); return; }
         var n = on.Tiles.IndexOf(t); if (on == back && n == at) return; t.Tier = on.Name; Speak($"{t.Title}: {Tiers.Word(on.Name)}, {n + 1} of {on.Tiles.Count}"); _ = Keep(t, on.Name, n);
     }
@@ -346,7 +360,7 @@ public sealed partial class TierView : UserControl, IScreen
     internal bool Nudge(Tile t, VirtualKey k) => On(t) is { } s && Nudge(t, s, s.Tiles.IndexOf(t), shelves.IndexOf(s), k);
 
     public async Task Fresh() { if (asleep || drag is not null) return; var at = Held(); await Load(); if (at is not null && !asleep && Held() is null) if (shelves.SelectMany(s => s.Tiles).FirstOrDefault(t => t.Ref == at.Ref) is { } t) Focus(t, false); else Land(); }
-    public void Land() { if (shelves.SelectMany(s => s.Tiles).FirstOrDefault()?.Holder is Control c) c.Focus(FocusState.Programmatic); else add.Focus(FocusState.Programmatic); }
+    public void Land() { if (shelves.SelectMany(s => s.Tiles).FirstOrDefault()?.Holder is Control c) c.Focus(MainWindow.How); else add.Focus(MainWindow.How); }
     public void Sleep() { End(false); asleep = true; wasAt = scroll.VerticalOffset; foreach (var s in shelves) s.Grid.ItemsSource = null; }
     public void Wake() { if (!asleep) return; asleep = false; foreach (var s in shelves) s.Grid.ItemsSource = s.Tiles; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }
@@ -482,7 +496,7 @@ public sealed partial class TierAddView : UserControl, IScreen
         foreach (var c in cards.Values) { var row = at.GetValueOrDefault(c.Tile.Id ?? "") ?? at.GetValueOrDefault(c.Tile.Key ?? "") ?? ""; if (row != (c.Tile.Tier ?? "")) { c.Tile.Tier = row; c.Mark(row); } }
         foreach (var t in rows.Concat(by is null ? [] : [by]).SelectMany(r => r.Tiles)) t.Tier = at.GetValueOrDefault(t.Id ?? "") ?? at.GetValueOrDefault(t.Key ?? "") ?? ""; Offers();
     }
-    public void Land() => box.Focus(FocusState.Programmatic);
+    public void Land() => box.Focus(MainWindow.How);
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; foreach (var p in parts.Children.OfType<StackPanel>()) ((Tiled)p.Children[1]).Children.Clear(); parts.Children.Clear(); cards.Clear(); }
     public void Wake() { if (!asleep) return; asleep = false; Draw(); UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }

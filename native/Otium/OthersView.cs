@@ -76,7 +76,7 @@ public sealed partial class OthersView : UserControl, IScreen
     static async Task Sign(Border on, string? url) { if (url is not null && await Art.File_(url, first: true) is { } file) on.Background = new ImageBrush { Stretch = Stretch.UniformToFill, ImageSource = Art.Fill(file, 52, 52) }; }
     async Task Top(OtherData d) => await head.Show(new ProfileData { Name = d.Name, Bio = d.Bio, Art = d.Art, Line = d.Line }, d.Pic);
     public Task Fresh() => Load();
-    public void Land() { if (data is not null && scroll.VerticalOffset < 1) copy.Focus(FocusState.Programmatic); }
+    public void Land() { if (data is not null && scroll.VerticalOffset < 1) copy.Focus(MainWindow.How); }
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; Empty(); head.Sleep(); }
     public void Wake() { if (!asleep) return; asleep = false; if (data is { } d) _ = Top(d); foreach (var (on, r) in rows) on.ItemsSource = new List<Row> { r }; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }

@@ -112,7 +112,7 @@ public sealed partial class DuelView : GameView
         Button love = null!; love = Look.Button("Make it a favourite", "Act", async () => { love.IsEnabled = false; if (await Engine.Post("do", new Ask { Op = "set", Id = t.Id, Favorite = true }) is { Ok: true }) { love.Content = "One of your favourites"; MainWindow.Now.Changed(this); } else { love.IsEnabled = true; MainWindow.Now.Say("That did not work. Try again."); } });
         var again = Look.Button("Play again", "Lead", () => _ = Start());
         Close(cover, new TextBlock { Text = $"{t.Title} wins", FontFamily = Look.Poster, FontSize = 46, LineHeight = 48, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 900, Margin = new(0, 8, 0, -8) },
-            new TextBlock { Text = $"It beat {(beaten.Count > 1 ? string.Join(", ", beaten.Take(beaten.Count - 1)) + " and " + beaten[^1] : beaten.FirstOrDefault())}.", FontSize = 15, Opacity = 0.84, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 }, Buttons(again, Look.Button("Open its page", "Act", () => MainWindow.Now.Page(t, cover)), love)); again.Focus(FocusState.Programmatic);
+            new TextBlock { Text = $"It beat {(beaten.Count > 1 ? string.Join(", ", beaten.Take(beaten.Count - 1)) + " and " + beaten[^1] : beaten.FirstOrDefault())}.", FontSize = 15, Opacity = 0.84, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 }, Buttons(again, Look.Button("Open its page", "Act", () => MainWindow.Now.Page(t, cover)), love)); again.Focus(MainWindow.How);
         floor.Children.Clear(); var p = await Art.Load(t.Cover, (int)w, null, h); if (me != turn || asleep) return; Look.Wear(img, name, p, !square); if (enter) Motion.Pop(cover); Shade(await Art.Tint(await Art.File_(t.Cover)));
         var far = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.3, Source = await Art.Load(t.Cover, 14) }; Grid.SetColumnSpan(far, 2); if (me == turn && won == t) { floor.Children.Clear(); floor.Children.Add(far); floor.Children.Add(Dusk(0xB0, 0x40, 0x90)); Motion.FadeIn(far, 700); }
     }
@@ -120,7 +120,7 @@ public sealed partial class DuelView : GameView
     {
         if (won is not null || here.Count == 0 || k is not (VirtualKey.Left or VirtualKey.Right)) return false; if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is ComboBox) return false; _ = Take(k == VirtualKey.Left ? 0 : 1); return true;
     }
-    public override void Land() => sides[0]?.Focus(FocusState.Programmatic);
+    public override void Land() => sides[0]?.Focus(MainWindow.How);
     public override void Sleep() { if (asleep) return; asleep = true; foreach (var i in floor.Children.OfType<Image>()) i.Source = null; pair.Children.Clear(); floor.Children.Clear(); }
     public override void Wake() { if (!asleep) return; asleep = false; busy = false; if (won is not null) End(false); else if (here.Count > 0) Pair(false); }
 }
@@ -189,7 +189,7 @@ public sealed partial class QuizView : GameView
     protected override void Slimmed() { if (at >= 0 && at < rounds.Count) Score(); }
     void Score() { state.Text = (slim ? $"{at + 1} of {rounds.Count}  ·  " : "") + $"{got.Sum()} {(got.Sum() == 1 ? "point" : "points")}"; Pips(at, rounds.Count, i => i >= got.Count ? null : got[i] > 0 ? Prefs.Brush : Look.Ink(0x70)); }
     /// One step on: a sharper picture, or a longer piece from the beginning.
-    void More() { if (!open || worth <= 1) return; worth--; Label(); if (song) { Halt(); Hear(); } else _ = Clear(turn); if (worth == 1 && !song) tell.Focus(FocusState.Programmatic); else if (worth == 1) play.Focus(FocusState.Programmatic); }
+    void More() { if (!open || worth <= 1) return; worth--; Label(); if (song) { Halt(); Hear(); } else _ = Clear(turn); if (worth == 1 && !song) tell.Focus(MainWindow.How); else if (worth == 1) play.Focus(MainWindow.How); }
 
     /// The picture as it is worth just now: a handful of dots at five points, clear at one.
     async Task Clear(int me, bool whole = false)
@@ -242,7 +242,7 @@ public sealed partial class QuizView : GameView
         if (!open) return; var r = rounds[at]; open = false; var me = turn; var right = n == r.Right; got.Add(right ? worth : 0); Score(); var all = answers.Children.OfType<Button>().ToList();
         void Sign(Button b, string glyph) { if (b.Content is Grid g) { var s = new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(s, 2); g.Children.Add(s); } }
         for (var i = 0; i < all.Count; i++) if (i == r.Right) { all[i].Background = Prefs.Lamp; all[i].Foreground = new SolidColorBrush(Prefs.Dark); Sign(all[i], "\uE73E"); if (right) Motion.Pop(all[i]); } else { if (i == n) Sign(all[i], "\uE711"); else all[i].Opacity = 0.84; }
-        says.Text = right ? $"{r.Tile.Title}. {(worth == 1 ? "1 point" : $"{worth} points")}" : $"It is {r.Tile.Title}"; Label(); go.Focus(FocusState.Programmatic);
+        says.Text = right ? $"{r.Tile.Title}. {(worth == 1 ? "1 point" : $"{worth} points")}" : $"It is {r.Tile.Title}"; Label(); go.Focus(MainWindow.How);
         if (song) { if (tape is { } t && !clock.IsEnabled) { t.Play(); clock.Start(); disc.UpdateLayout(); Motion.Spin(disc, true); } if (at + 1 < rounds.Count && soon is null) { soonOf = rounds[at + 1].Hear; soon = Tape(soonOf!); } Look.Show(box, true); sleeve.Source = await Art.Load(r.Tile.Cover, (int)box.Width, null, box.Height); Motion.Pop(box); } else await Clear(me, true);
         if (me != turn) return; Shade(await Art.Tint(await Art.File_(song ? r.Tile.Cover : r.Picture)));
     }
@@ -260,7 +260,7 @@ public sealed partial class QuizView : GameView
         var big = Look.Caps("0", ActualHeight < 780 ? 84 : 128); big.HorizontalAlignment = HorizontalAlignment.Center; big.Text = sum.ToString(); Motion.Count(big, sum); var again = Look.Button("Play again", "Lead", () => _ = Start());
         var tiles = rounds.Select((r, i) => { var t = r.Tile; t.Shape = song ? "square" : "tall"; t.Shown = true; t.Sub = got.ElementAtOrDefault(i) switch { 0 => "Missed", 1 => "1 point", var n => $"{n} points" }; return t; }).ToList();
         var grid = new ItemsRepeater { ItemTemplate = Look.TileT, Layout = new StackLayout { Orientation = Orientation.Horizontal, Spacing = 16 }, ItemsSource = tiles }; grid.ElementPrepared += Look.Ready; grid.ElementClearing += Look.Gone; var strip = Look.Across(grid); grid.Margin = new(56, 6, 56, 0); strip.MaxWidth = ActualWidth; strip.Margin = new(-56, 12, -56, 0);
-        Close(big, new TextBlock { Text = $"of {rounds.Count * Worth} points, {got.Count(g => g > 0)} of {rounds.Count} right", FontSize = 17, TextAlignment = TextAlignment.Center, Margin = new(0, 10, 0, 0) }, new TextBlock { Text = a is { Record: true } ? sum > 0 ? "That is your best so far" : "" : a is { Best: > 0 } ? $"Your best is {a.Best}" : "", FontSize = 15, Opacity = 0.8, TextAlignment = TextAlignment.Center, Margin = new(0, -8, 0, 0) }, Buttons(again), strip); again.Focus(FocusState.Programmatic);
+        Close(big, new TextBlock { Text = $"of {rounds.Count * Worth} points, {got.Count(g => g > 0)} of {rounds.Count} right", FontSize = 17, TextAlignment = TextAlignment.Center, Margin = new(0, 10, 0, 0) }, new TextBlock { Text = a is { Record: true } ? sum > 0 ? "That is your best so far" : "" : a is { Best: > 0 } ? $"Your best is {a.Best}" : "", FontSize = 15, Opacity = 0.8, TextAlignment = TextAlignment.Center, Margin = new(0, -8, 0, 0) }, Buttons(again), strip); again.Focus(MainWindow.How);
     }
     /// 1 to 4 answer. Space does what the next step is: play it, show more, go on.
     public override bool Key(VirtualKey k)
@@ -270,7 +270,7 @@ public sealed partial class QuizView : GameView
         if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is Button) return false;       // a button presses itself
         if (Answered && k is VirtualKey.Enter or VirtualKey.Space && Answered) { _ = Next(); return true; } if (k == VirtualKey.Space) { if (song) Hear(); else More(); return true; } return false;
     }
-    public override void Land() { if (open) (song ? play : more).Focus(FocusState.Programmatic); }
+    public override void Land() { if (open) (song ? play : more).Focus(MainWindow.How); }
     public override void Sleep() { if (asleep) return; asleep = true; LetGo(true); under.Source = over.Source = sleeve.Source = null; }
     /// Back after a while: a question that was open is asked anew, and one that was answered shows its answer still.
     public override void Wake() { if (!asleep) return; asleep = false; if (at < 0 || at >= rounds.Count) return; if (!Answered) { at--; _ = Next(); } else if (song) _ = Again(); else _ = Clear(turn, true); async Task Again() => sleeve.Source = await Art.Load(rounds[at].Tile.Cover, (int)box.Width, null, box.Height); }

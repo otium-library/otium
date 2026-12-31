@@ -172,6 +172,7 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 
 **Notifications, if you want them**
 - Games given away, sales on your wishlist, new episodes, release days, updates of games you follow, titles you can now watch at home, sequels of what you liked, new albums and milestones
+- A bell beside the search shows how many you have not read. Read them all, clear them all, or dismiss one at a time
 - Off until you switch them on, each kind by itself, quiet at night, never twice
 
 **On several PCs, if you want it**
@@ -185,7 +186,7 @@ Lists are read again once they are 12 hours old, when Otium starts and while it 
 
 **Part of Windows**
 - Links to Steam, Spotify and Epic Games open the app when you have it, and the web page when you do not
-- Mouse, keyboard and game controller all work everywhere
+- Everything works with the mouse, with the keys alone, or with an Xbox, PlayStation or Switch controller, on a desk or on a television
 - About 110 to 200 MB of memory for the window and 50 to 65 MB for the engine while in use. Minimized, the window gives nearly all of it back
 
 ---
@@ -215,11 +216,11 @@ Everything you add, rate or finish is saved in Otium at once. Where it goes from
 |---|---|
 | **Simkl** | Sent by itself, once you have switched that on |
 | **AniList, MyAnimeList** | Sent by itself, once you have signed in to it from Otium and switched that on |
-| **Letterboxd** | It takes no changes from other apps, but it takes a file. *Update my sites* makes one with everything new and opens the right page |
-| **IMDb** | It takes neither. *Update my sites* goes through what is missing, one page and one click for each title |
+| **Letterboxd** | It takes no changes from other apps, but it takes a file. One button on *Your sites* makes it, with everything new, and opens the right page |
+| **IMDb** | It takes neither. *Your sites* goes through what is missing, one page and one click for each title |
 | **Steam, Epic Games** | They accept no such changes from other apps. One button opens the exact page |
 
-*Update my sites* is in the menu under your picture. Sending is **off** for every site until you switch it on for that site. Otium never deletes anything on a site.
+*Your sites* is in the menu under your picture: a card for each site with one button, and *Sync everything* for all of them. Rate in stars out of five or in numbers out of ten; under your rating you see what each site gets, in its own way of counting, and choose which ones get it. Nothing is sent until you press a button for it or switch *Keep my sites in step* on. Otium never deletes anything on a site.
 
 ---
 
@@ -261,10 +262,28 @@ Each card then says the plainest true reason:
 | Ctrl+F | Search |
 | 1 to 9 | The sections in the top bar, from the left |
 | F11 | Full screen |
+| Shift+F10 on a cover | Its menu |
+| K, J, L in a video | Pause, 10 seconds back, 10 seconds on |
+| F1 | All keys and buttons |
 | Right click | Add, rate, put in a tier list or set a status without opening the title |
 | S, A, B, C, D, F or U (unranked) on a cover in a tier list | Move it to that row. Shift and an arrow move it by one, Delete takes it out |
 
-A game controller works everywhere as well.
+## Controller
+
+| Xbox | PlayStation | |
+|---|---|---|
+| Left stick or arrows | Left stick or arrows | Move |
+| Right stick | Right stick | Scroll |
+| A | Cross | Open or press. In a text box it opens letters on the screen |
+| B | Circle | Back |
+| X | Square | What you can do with a cover. In a video: pause. On a notification: dismiss |
+| Y | Triangle | Search |
+| LB, RB | L1, R1 | The section before or after |
+| LT, RT | L2, R2 | Scroll by a page. In a video: 10 seconds back or on |
+| Menu | Options | Your profile, settings and accounts |
+| View | Create | Full screen |
+
+Otium shows the signs of the controller you hold. It runs on Windows; it is not an app for the consoles themselves.
 
 ---
 

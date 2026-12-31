@@ -81,7 +81,7 @@ public static class Prefs
     public static void Set(Ask a)
     {
         var worn = a.Page is not null || a.Covers is not null || a.Rows is not null || a.Off is not null || a.Spoilers is not null || a.Accent is not null && Plain;
-        Now.Theme = a.Theme ?? Now.Theme; Now.Accent = a.Accent ?? Now.Accent; Now.Page = a.Page ?? Now.Page; Now.Covers = a.Covers ?? Now.Covers; Now.Motion = a.Motion ?? Now.Motion; Now.Links = a.Links ?? Now.Links; Now.Start = a.Start ?? Now.Start;
+        Now.Theme = a.Theme ?? Now.Theme; Now.Accent = a.Accent ?? Now.Accent; Now.Page = a.Page ?? Now.Page; Now.Covers = a.Covers ?? Now.Covers; Now.Motion = a.Motion ?? Now.Motion; Now.Links = a.Links ?? Now.Links; Now.Start = a.Start ?? Now.Start; Now.Scale = a.Scale ?? Now.Scale;
         Now.Turn = a.Turn ?? Now.Turn; Now.Spoilers = a.Spoilers ?? Now.Spoilers; Now.Fun = a.Fun ?? Now.Fun; Now.Rows = a.Rows ?? Now.Rows; Now.Off = a.Off ?? Now.Off;
         if (a.Theme is not null) { if (Shine()) _ = Turn(); async Task Turn() { await Paint(); MainWindow.Now.Anew(); } }
         if (a.Accent is not null) _ = Paint(); if (a.Covers is not null) Size(); if (worn) MainWindow.Now.Worn(); _ = Send();

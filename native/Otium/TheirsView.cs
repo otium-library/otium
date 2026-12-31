@@ -63,7 +63,7 @@ public sealed partial class TheirsView : UserControl, IScreen
         more.Children.Add(Look.Button(shown + n >= d.Feats.Count ? $"Show all {d.Feats.Count:N0}" : $"Show {n} more", "Small", () => { foreach (var f in d.Feats.Skip(shown).Take(n)) cards.Children.Add(FeatsView.Card(f)); shown += n; Next(d); }));
     }
     public Task Fresh() => Load();
-    public void Land() { if (scroll.VerticalOffset < 1) (hero.Buttons.FirstOrDefault() as Control)?.Focus(FocusState.Programmatic); }
+    public void Land() { if (scroll.VerticalOffset < 1) (hero.Buttons.FirstOrDefault() as Control)?.Focus(MainWindow.How); }
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; cards.Children.Clear(); hero.Sleep(); }
     public void Wake() { if (!asleep) return; asleep = false; _ = hero.Wake(null); if (data is { } d) Draw(d); UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }

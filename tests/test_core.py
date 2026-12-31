@@ -24,6 +24,13 @@ def item(source, title, **kw):
 
 
 class Window(unittest.TestCase):
+    def test_every_list_makes_its_own_covers(self):
+        """Windows keeps one pool of used covers for each bare template. Two pages with the same one took covers out of each other, and Otium closed."""
+        for f in (Path(__file__).resolve().parent.parent / "native" / "Otium").glob("*.*"):
+            if f.suffix in (".cs", ".xaml"):
+                s = f.read_text(encoding="utf-8")
+                self.assertNotRegex(s, r'ItemTemplate\s*=\s*("\{StaticResource|\(DataTemplate\))', f.name)
+
     def test_no_name_stands_for_a_colour_and_for_something_else(self):
         # The menu under your picture had no ground the second time it was opened: its style asked for the colour "Card" and got itself.
         import re

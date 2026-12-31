@@ -1,4 +1,4 @@
-"""Update my sites: what each of your sites still needs, and the shortest way to bring it there.
+"""Your sites: what each of your sites still needs, and the shortest way to bring it there.
 
 Some sites take changes from this app (Simkl, and AniList and MyAnimeList once you have signed in); there it only shows what has not arrived yet.
 Letterboxd takes a file, so everything new since the last one goes into the next. IMDb takes neither: its titles come one at a time, each with its page.
@@ -14,6 +14,7 @@ import urllib.parse
 from datetime import datetime
 
 import accounts
+import crosssync
 import shelves as S
 from core import DATA, EXPORTS, LIBRARY, build_library, load_config, load_json, load_side, now_iso, save_json
 
@@ -21,7 +22,8 @@ FILE = DATA / "outbox.json"
 OUT = EXPORTS / "to-import"
 LOCK = threading.RLock()
 TRYING = {"on": False}
-KINDS = {"letterboxd": ("movie",), "imdb": ("movie", "tv")}
+KINDS = {"letterboxd": ("movie",), "imdb": ("movie", "tv")}                 # by hand: a file, or one click for each title
+ALL = {**KINDS, **{s: kinds for s, (_, kinds) in accounts.SENDERS.items()}}
 NAMES = {"films": "otium-films.csv", "watch": "otium-watchlist.csv"}
 
 
@@ -63,7 +65,7 @@ def _lack(it, site):
         return f"Rate it {stars}"
     if stars and it.get("my_rating") and _whole(theirs) != stars:       # only a rating you gave here outranks the one over there
         return f"Change your {_whole(theirs)} to {stars}"
-    if site == "letterboxd" and (not there or all(s.get("status") == "planned" for s in there)):
+    if site != "imdb" and (not there or all(s.get("status") == "planned" for s in there)):
         return "Mark it as watched"
     return None
 
@@ -83,7 +85,19 @@ def _at(iso):
         return 0.0
 
 
+def _reachable(it, site, how):
+    """Whether a site that takes changes from here can take this one, and has not just been given it."""
+    ids, note = it.get("ids") or {}, how.get(it["id"], {}).get(site) or {}
+    if note.get("kept") or note.get("state") in ("waiting", "sending") or site in ("anilist", "mal") and not ids.get(site):
+        return False
+    if site == "simkl" and (not any(ids.get(k) for k in ("simkl", "imdb", "tmdb", "mal")) or any(f"{k}:{v}" in crosssync.FOLDED for k, v in ids.items())):
+        return False
+    return True
+
+
 def used(lib, site):
+    if site in accounts.SENDERS:
+        return accounts.signed_in(site) and site not in accounts.off()
     return site not in accounts.off() and any(s["name"] == site and s.get("count") for s in lib["sources"])
 
 
@@ -92,11 +106,16 @@ def lacking(lib, site, d=None):
     if not used(lib, site):
         return []
     done, since, out = (d or _load())["done"].get(site) or {}, _newest(site), []
+    sends = site in accounts.SENDERS
+    how = (load_json(accounts.SENT, {}) or {}) if sends else {}
+    if sends:                                       # what was sent since the list was last read is there, although the list does not say so yet
+        since = max((_at(s.get("retrieved")) for s in lib["sources"] if s["name"] == site), default=0.0)
+        done = {ref: {"want": n.get("want"), "at": n["at"]} for ref, at in how.items() if (n := at.get(site)) and n.get("state") in ("sent", "failed")}
     for it in lib["items"]:
-        if it["medium"] not in KINDS[site] or it.get("hidden") or it["status"] == "unknown" or it.get("confidence") == "low":
+        if it["medium"] not in ALL[site] or sends and not _reachable(it, site, how) or it.get("hidden") or it["status"] == "unknown" or it.get("confidence") == "low":
             continue
         do = _lack(it, site)
-        if not do:
+        if not do or sends and do.startswith("Change") and _at(it.get("edited")) <= since:      # their list is newer than what you did here: you may have changed it over there
             continue
         said = next((done[n] for n in _names(it) if n in done), None)
         if said and said.get("want") == _want(it) and _at(said.get("at")) >= since:

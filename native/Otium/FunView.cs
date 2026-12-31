@@ -85,7 +85,7 @@ public sealed partial class FunView : UserControl, IScreen
     void Say(SpinData? d)
     {
         name.Text = d is null ? "" : d.Count == 0 ? "Nothing to draw from" : d.Count == 1 ? "One title is in the draw" : $"{d.Count:N0} titles are in the draw"; Look.Put(meta, d is null && next is { IsCompleted: true } ? "The app's engine did not answer. Try again." : d?.Empty ?? (d is { Count: > 0 } ? "Let one of them find you." : null)); Look.Put(why, null);
-        go.Content = "Shuffle"; go.IsHitTestVisible = true; if (d is { Count: 0 } && go.FocusState != FocusState.Unfocused) tools.Children.OfType<ComboBox>().FirstOrDefault()?.Focus(FocusState.Programmatic); go.IsEnabled = d is { Count: > 0 }; foreach (var b in new[] { more, add, no }) Look.Show(b, false);
+        go.Content = "Shuffle"; go.IsHitTestVisible = true; if (d is { Count: 0 } && go.FocusState != FocusState.Unfocused) tools.Children.OfType<ComboBox>().FirstOrDefault()?.Focus(MainWindow.How); go.IsEnabled = d is { Count: > 0 }; foreach (var b in new[] { more, add, no }) Look.Show(b, false);
         Look.Show(go, true); if (d is { Only: { } only, Pick: { } pick }) Alone(pick, only);
     }
     /// One title and nothing to draw: it is simply shown, and the button leads to where there is more.
@@ -93,7 +93,7 @@ public sealed partial class FunView : UserControl, IScreen
     {
         won = pick; name.Text = pick.Title; Look.Put(meta, pick.Meta); Look.Put(why, only); Label();
         var way = list is not null ? null : from != "new" ? "Try something new" : (genre, mood) switch { ("", "") => null, (_, "") => "Clear the genre", ("", _) => "Clear the mood", _ => "Clear genre and mood" };
-        if (way is not null) go.Content = way; else { if (go.FocusState != FocusState.Unfocused) more.Focus(FocusState.Programmatic); Look.Show(go, false); }
+        if (way is not null) go.Content = way; else { if (go.FocusState != FocusState.Unfocused) more.Focus(MainWindow.How); Look.Show(go, false); }
     }
     void Elsewhere()
     {
@@ -181,7 +181,7 @@ public sealed partial class FunView : UserControl, IScreen
         if (list is null && await Engine.Get("fun", Wire.Default.FunData) is { Error: null } d) { data = d; if (!asleep) Games(d); }
         if (now?.Only is not null && from != "new" && list is null && !asleep) await Fill();          // there may be more than one by now
     }
-    public void Land() => (go.Visibility == Visibility.Visible ? go : more).Focus(FocusState.Programmatic);
+    public void Land() => (go.Visibility == Visibility.Visible ? go : more).Focus(MainWindow.How);
     public void Sleep() { if (asleep) return; asleep = true; turn++; wasAt = scroll.VerticalOffset; reel.Sleep(); scene.ImageSource = null; cards.Children.Clear(); rows.ItemsSource = null; busy = false; }
     public void Wake()
     {

@@ -10,7 +10,7 @@ namespace Otium;
 /// How you like it. The parts stand at the left, one of them is open; a choice shows at once and is kept without a button to save it.
 public sealed partial class SettingsView : UserControl, IScreen
 {
-    static readonly (string Key, string Label, string Sign)[] Parts = [("profile", "Profile", "\uE77B"), ("look", "Appearance", "\uE790"), ("order", "Sections and Home", "\uE8FD"), ("general", "General", "\uE713"), ("tell", "Notifications", "\uEA8F"), ("accounts", "Accounts", "\uE71B"), ("cloud", "Online sync", "\uE753"), ("public", "Your profile online", "\uE774"), ("updates", "Updates", "\uE895"), ("about", "Your data and about", "\uE946")];
+    static readonly (string Key, string Label, string Sign)[] Parts = [("profile", "Profile", "\uE77B"), ("look", "Appearance", "\uE790"), ("order", "Sections and Home", "\uE8FD"), ("general", "General", "\uE713"), ("tell", "Notifications", "\uEA8F"), ("accounts", "Your sites", "\uE71B"), ("cloud", "Online sync", "\uE753"), ("public", "Your profile online", "\uE774"), ("updates", "Updates", "\uE895"), ("about", "Your data and about", "\uE946")];
     readonly ScrollViewer scroll = new() { HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false };
     readonly Grid root = new() { Background = new SolidColorBrush(Prefs.Room) }; readonly StackPanel side = new() { Spacing = 3 }, page = new() { Spacing = 40, HorizontalAlignment = HorizontalAlignment.Left }; readonly ScrollViewer strip;
     readonly TextBlock title = new() { Text = "Settings", FontFamily = Look.Poster, FontSize = 54, Margin = new(56, 62, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
@@ -163,7 +163,8 @@ public sealed partial class SettingsView : UserControl, IScreen
         yield return Group(null,
             Line("Open Otium with", null, start),
             Line("Pages of Steam, Spotify and Epic Games", there.Count > 0 ? $"On this PC: {string.Join(", ", there)}. Everything else opens in your browser." : "None of the three is on this PC, so their pages open in your browser.", Pills(Prefs.Now.Links, v => Prefs.Set(new Ask { Links = v }), ("app", "In their app"), ("web", "In the browser"))),
-            Line("Hide what you have not seen yet", "The pictures and texts of episodes you have not reached stay covered.", Switch(Prefs.Now.Spoilers, x => Prefs.Set(new Ask { Spoilers = x }))));
+            Line("Hide what you have not seen yet", "The pictures and texts of episodes you have not reached stay covered.", Switch(Prefs.Now.Spoilers, x => Prefs.Set(new Ask { Spoilers = x }))),
+            Line("Keys and controller", "Everything works without a mouse: with the keys, and with a controller for Xbox, PlayStation or Switch.", Look.Button("Show them", "Small", () => _ = Hints.Sheet(XamlRoot))));
     }
 
     /* ------------------------------------------------ notifications */
@@ -175,7 +176,7 @@ public sealed partial class SettingsView : UserControl, IScreen
         static void Set(string key, bool? on = null, int? n = null) => _ = Engine.Post("notices", new Ask { Op = "set", Key = key, On = on, N = n });
         var all = new StackPanel { Spacing = 40 }; talk.Content = all;
         var main = Switch(t.On, async on => { await Tell.Switch(on); await Talk(true); if (on) MainWindow.Now.Say("Looking for the first news. It takes a moment."); });
-        all.Children.Add(Group(null, Line("Notifications", "Messages from Windows, only about what you choose here. Your list is compared on this PC; the sites are only asked what is new.", main))); if (stay) { all.UpdateLayout(); main.Focus(FocusState.Programmatic); }       // the page is new, the keyboard stays on the switch
+        all.Children.Add(Group(null, Line("Notifications", "Messages from Windows, only about what you choose here. Your list is compared on this PC; the sites are only asked what is new.", main))); if (stay) { all.UpdateLayout(); main.Focus(MainWindow.How); }       // the page is new, the keyboard stays on the switch
         if (t.On && Tell.Blocked) all.Children.Add(Group(null, Line("Windows keeps them back", "Notifications are switched off for Otium, or for every app, in the settings of Windows.", Look.Button("Open the settings of Windows", "Small", () => _ = Windows.System.Launcher.LaunchUriAsync(new("ms-settings:notifications"))))));
         var kinds = new List<UIElement>();
         foreach (var k in t.Kinds)
@@ -200,12 +201,7 @@ public sealed partial class SettingsView : UserControl, IScreen
     /* ------------------------------------------------ accounts */
     IEnumerable<UIElement> Accounts()
     {
-        yield return new StackPanel { Spacing = 14, Children = {
-            new TextBlock { Text = "Connect the sites you already use and your lists come here by themselves. The app never asks for a password: you sign in on the site itself, give a public name, or hand over the file the site lets you download.", Style = Look.Of("Soft"), FontSize = 15 }, new AccountsView() } };
-        yield return Group(null, Line("Update my sites", "What you rate and mark here, brought to IMDb, Letterboxd and the others.", Look.Button("Open", "Small", MainWindow.Now.Sites)), Line("Update every account now", "They also update by themselves, twice a day while the app is used.", Look.Button("Update", "Small", async () =>
-        {
-            if (await Engine.Post("sync", new Ask()) is null) { MainWindow.Now.Say("The app's engine did not answer. Try again."); return; } MainWindow.Now.Say("Updating everything. This takes a minute or two."); _ = MainWindow.Now.Watch(true);
-        })));
+        yield return new AccountsView();
     }
 
     /* ------------------------------------------------ online sync */
@@ -332,7 +328,7 @@ public sealed partial class SettingsView : UserControl, IScreen
     }
 
     public async Task Fresh() { if (open == "profile") await Card(); }
-    public void Land() { if (side.Children.Cast<RadioButton>().FirstOrDefault(b => b.IsChecked == true) is { } b) b.Focus(FocusState.Programmatic); }
+    public void Land() { if (side.Children.Cast<RadioButton>().FirstOrDefault(b => b.IsChecked == true) is { } b) b.Focus(MainWindow.How); }
     public void Sleep() { if (asleep) return; asleep = true; wasAt = scroll.VerticalOffset; look.Stop(); head.Sleep(); if (covers is not null) covers.ItemsSource = null; }
     public async void Wake() { if (!asleep) return; asleep = false; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); if (open == "profile") await Card(); else if (open == "look") Sample(); else if (open == "updates" && await Updates.Read() is { } u) Draw(u); }
 }

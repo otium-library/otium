@@ -273,8 +273,13 @@ def fetch(url, front=True):
 
 
 def prewarm(items):
-    """Covers of your library that are not on disk yet, three at a time, and only while nobody is waiting for a picture."""
-    todo = sorted({u for u in (small(i.get("poster")) for i in items) if allowed(u) and not path(u).exists() and not path(u).with_suffix(".none").exists()})
+    """Covers of your library that are not on disk yet."""
+    ahead(sorted({small(i.get("poster")) for i in items if i.get("poster")}))
+
+
+def ahead(urls):
+    """Pictures somebody will want soon, in this order, three at a time, and only while nobody is waiting for one."""
+    todo = [u for u in dict.fromkeys(urls) if u and allowed(u) and not path(u).exists() and not path(u).with_suffix(".none").exists()]
 
     def one(u):
         while time.monotonic() - FRONT["at"] < 2:

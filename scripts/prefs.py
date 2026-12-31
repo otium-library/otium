@@ -19,7 +19,7 @@ HOME = [("going", "Carry on", ""), ("seven", "Today's seven", ""), ("tv-top", "T
         ("sale", "On sale", "game"), ("done", "Lately finished", "")]
 ROWS = [k for k, _, _ in HOME]
 
-ONE_OF = {"theme": ("dark", "light", "windows"), "page": ("picture", "dark"), "covers": ("medium", "small", "large"), "motion": ("windows", "on", "off"), "links": ("app", "web")}      # the first is the usual one
+ONE_OF = {"theme": ("dark", "light", "windows"), "page": ("picture", "dark"), "covers": ("medium", "small", "large"), "motion": ("windows", "on", "off"), "links": ("app", "web"), "scale": ("5", "10")}      # the first is the usual one
 SWITCH = {"turn": True, "spoilers": False, "fun": True}
 ACCENT = "#FFB454"
 

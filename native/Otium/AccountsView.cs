@@ -7,54 +7,80 @@ using Windows.UI;
 
 namespace Otium;
 
-/// One account: a line that says how it stands, and everything needed to connect it when you open it.
-public sealed partial class AccountRow : UserControl
+/// One site: a card with its logo, its name, one line that says how it stands, and at most one button. A click connects it, or shows what can be done with it.
+public sealed partial class SiteCard : UserControl
 {
-    readonly StackPanel more = new() { Spacing = 16, Margin = new(56, 4, 0, 22), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
-    readonly ContentControl logo = new() { Width = 36, Height = 36, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center }; string worn = "";
-    readonly FontIcon sign = new() { FontSize = 14, Width = 16, VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock name = new() { FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, group = new() { FontSize = 13, Opacity = Prefs.Soft }, line = new() { FontSize = 14, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    readonly Button open;
+    readonly StackPanel more = new() { Spacing = 14, Width = 480 }; readonly Flyout sheet; readonly ContentControl logo = new() { Width = 44, Height = 44, IsTabStop = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; string worn = "";
+    readonly Border tick = new() { Width = 24, Height = 24, CornerRadius = new(12), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top }; readonly FontIcon sign = new() { FontSize = 12, IsTextScaleFactorEnabled = false };
+    readonly ProgressRing ring = new() { Width = 24, Height = 24, MinWidth = 24, MinHeight = 24, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsActive = false };
+    readonly TextBlock name = new() { FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, line = new() { FontSize = 13.5, Opacity = Prefs.Soft, TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly Button card, act; readonly Grid face = new() { Height = 148, Padding = new(18, 18, 18, 16) };
     readonly AccountsView owner;
     Account a = new(); bool wide; string drawn = "";
     public string Key => a.Key;
 
-    public AccountRow(AccountsView owner)
+    public SiteCard(AccountsView owner)
     {
-        this.owner = owner;
-        var head = new Grid { ColumnSpacing = 20, MinHeight = 72 }; head.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); head.ColumnDefinitions.Add(new() { Width = new(190) }); head.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); head.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, group } };
-        open = Look.Button("", "Small", Press); open.VerticalAlignment = VerticalAlignment.Center;
-        var how = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { sign, line } }; Grid.SetColumn(line, 1); Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(sign, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        Grid.SetColumn(words, 1); Grid.SetColumn(how, 2); Grid.SetColumn(open, 3); head.Children.Add(logo); head.Children.Add(words); head.Children.Add(how); head.Children.Add(open);
-        Content = new StackPanel { Children = { head, more, new Border { Height = 1, Background = Look.Ink(0x1C) } } };
+        this.owner = owner; card = new Button { Style = Look.Of("Act"), Height = 148, CornerRadius = new(14), HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new(0) }; card.Click += (_, _) => Press(); act = Look.Button("", "Lead", Act);
+        (act.Height, act.FontSize, act.Padding, act.CornerRadius, act.HorizontalAlignment, act.VerticalAlignment) = (32, 13.5, new(14, 0, 14, 0), new(16), HorizontalAlignment.Right, VerticalAlignment.Top); tick.Child = sign;
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Spacing = 2, Children = { name, line } }; foreach (var e in new UIElement[] { logo, words, tick, ring }) { e.IsHitTestVisible = false; face.Children.Add(e); } face.Children.Add(act); face.Background = null;
+        sheet = new Flyout { Content = more, FlyoutPresenterStyle = new Style(typeof(FlyoutPresenter)) { BasedOn = Look.Of("Sheet"), Setters = { new Setter(FrameworkElement.RequestedThemeProperty, Prefs.Theme), new Setter(MaxWidthProperty, 560.0), new Setter(PaddingProperty, new Thickness(22)) } }, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom };
+        sheet.Closed += (_, _) => wide = false; Content = new Grid { Children = { card, face } };
         AllowDrop = true;
         DragOver += (_, e) => { if (a.File) { e.AcceptedOperation = DataPackageOperation.Copy; e.DragUIOverride.Caption = $"Read it into {a.Name}"; } };
         Drop += async (_, e) => { if (a.File && e.DataView.Contains(StandardDataFormats.StorageItems)) foreach (var f in await e.DataView.GetStorageItemsAsync()) if (f is StorageFile s) await Take(s.Path); };
     }
-    public void Fill(Account fresh) { a = fresh; if (a.Code != "" || a.State == "busy") wide = true; Draw(false); }
-    /// One click where one is enough: a site that only asks for your yes opens at once. The others show what they need first.
+    public void Fill(Account fresh) { a = fresh; Draw(false); }
+    /// The small button lies on the card, where Windows does not find it with the arrows: it is to the right of the card, and the card to its left and under it.
+    public Control? Way(Control at, Microsoft.UI.Xaml.Input.FocusNavigationDirection go) => at == card && go == Microsoft.UI.Xaml.Input.FocusNavigationDirection.Right && act.Visibility == Visibility.Visible && act.IsEnabled ? act
+        : at == act && go is Microsoft.UI.Xaml.Input.FocusNavigationDirection.Left or Microsoft.UI.Xaml.Input.FocusNavigationDirection.Down ? card : null;
+    /// One click where one is enough: a site that only asks for your yes opens at once, one that gives a file opens where the file is. Only what has to be typed or chosen is asked for.
     void Press()
     {
-        wide = !wide; Draw(true);
-        if (wide && a is { State: "todo", Mode: "code" or "signin" }) Begin(); else if (wide && a is { State: "todo", Found: not "" }) Go("connect", a.Found);
+        if (a is { State: "todo", Mode: "code" or "signin" }) { Begin(); return; }
+        if (a is { State: "todo", Found: not "" }) { Go("connect", a.Found); return; }
+        if (a is { State: "todo", Mode: "auto", Ask: "" or not "", Options.Count: > 0 }) { Go("connect", a.Options[0].Value); return; }
+        if (a is { State: "todo", Fetch: not "" }) Fetch(); Expand();
     }
     async void Begin() { var got = await owner.Post(a.Mode == "code" ? "connect" : "signin", new Ask { Service = a.Key }); if (got?.Url is { } u) Look.Browse(u); }
     async void Fetch() { var page = a.Fetch; if (await owner.Post("fetch", new Ask { Service = a.Key }) is { Error: null }) Look.Browse(page); }
-    public void Expand() { wide = true; Draw(true); }
+    public void Expand() { wide = true; Draw(true); if (IsLoaded) sheet.ShowAt(card); }
+    public void Shut() => sheet.Hide();
 
+    /// The one button on the card.
+    async void Act()
+    {
+        switch (a.Act)
+        {
+            case "send":
+                if (!a.Sends && !await MainWindow.Now.Sure(a.Todo == 1 ? $"Send one title to {a.Name}?" : $"Send {a.Todo:N0} titles to {a.Name}?", $"{string.Join(", ", a.Names)}{(a.Todo > a.Names.Count ? $" and {a.Todo - a.Names.Count:N0} more" : "")}. They are added to your list there, with your rating. Nothing is deleted, and nothing you rated there is changed.", "Send")) return;
+                await owner.Post("sites", new Ask { Op = "send", Service = a.Key }); break;
+            case "stop": await owner.Post("sites", new Ask { Op = "stop", Service = a.Key }); break;
+            case "bring":
+                if (await owner.Post("outbox", new Ask { Op = "file", Kind = a.Kind }) is not { Ok: true, Path: { } path } got) return;
+                Look.Folder(path, true); Look.Browse(got.Url); MainWindow.Now.Say(a.Kind == "watch" ? $"On {a.Name}, choose Import in your watchlist and give it this file" : $"Drop this file on the page of {a.Name}"); break;
+            case "taken":
+                var kind = a.Kind; if (await owner.Post("outbox", new Ask { Op = "imported", Kind = kind }) is { Ok: true }) MainWindow.Now.Say($"{a.Name} is up to date", async () => { await owner.Post("outbox", new Ask { Op = "again", Kind = kind }); }); break;
+            case "walk": MainWindow.Now.Walk(); break;
+            case "signin": Begin(); break;
+        }
+    }
+
+    string opened = "";
     static TextBlock Soft(string t) => new() { Text = t, Style = Look.Of("Soft"), TextWrapping = TextWrapping.Wrap };
     void Draw(bool force)
     {
-        if (worn != a.Key) { worn = a.Key; logo.Content = Look.Brand(a.Key); }
-        (sign.Glyph, sign.Foreground) = a.State switch { "ok" => ("\uE73E", Tone(120, 214, 150)), "bad" => ("\uE7BA", Tone(240, 170, 90)), "busy" => ("\uE895", Tone(140, 180, 255)), _ => ("", Look.Ink(0x40)) }; Look.Show(sign, sign.Glyph != ""); static SolidColorBrush Tone(byte r, byte g, byte b) => new(Prefs.On(Color.FromArgb(255, r, g, b)));
-        name.Text = a.Name; group.Text = a.Group; line.Text = a.State == "bad" && a.Count > 0 ? a.Line + ". The last update failed" : a.Line;
-        open.Content = wide ? "Close" : a.State is "ok" or "bad" ? "Manage" : a.State == "extra" ? "Add a key" : a.State == "busy" ? "Show" : "Connect"; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{open.Content} {a.Name}");
-        Look.Show(more, wide);
-        var stamp = $"{a.Key}{a.State}{a.Code}{a.Sends}{a.CanSend}{a.SignIn}{a.Problem}{a.Waiting}{a.Watching}{a.Got.Count}{string.Join(',', a.Options.Select(o => o.On))}{a.Value}";
+        if (worn != a.Key) { worn = a.Key; var tile = Look.Brand(a.Key, 44); if (owner.Start) tile.Background = Prefs.Lamp; logo.Content = tile; }
+        name.Text = a.Name; line.Text = a.State == "busy" && a.CodeUrl != "" ? "Accept in your browser" : a.State == "busy" && a.Watching ? "Waiting for your file" : a.Short; ToolTipService.SetToolTip(card, a.State is "ok" or "bad" ? a.Line : null);
+        var busy = a.State == "busy"; Look.Show(act, a.Do != ""); act.Content = a.Do; act.Style = Look.Of(a.Act == "stop" ? "Small" : "Lead"); act.Height = 32; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(act, $"{a.Do}: {a.Name}, {a.Short}");
+        ring.IsActive = busy && a.Do == ""; Look.Show(ring, ring.IsActive); Look.Show(tick, !busy && a.Do == "" && a.State is "ok" or "bad"); (sign.Glyph, tick.Background, sign.Foreground) = a.State == "bad" ? ("\uE7BA", Tone(240, 170, 90), new SolidColorBrush(Prefs.Dark)) : ("\uE73E", Tone(120, 214, 150), new SolidColorBrush(Prefs.Dark)); static SolidColorBrush Tone(byte r, byte g, byte b) => new(Color.FromArgb(255, r, g, b));
+        var ink = a.State == "todo" ? (byte)0x10 : (byte)0x1E; card.Background = owner.Start ? new SolidColorBrush(Color.FromArgb(ink, 255, 255, 255)) : Look.Ink(ink); logo.Opacity = a.State == "todo" ? 0.85 : 1; card.BorderThickness = new(busy ? 2 : 0); card.BorderBrush = busy ? owner.Start ? Prefs.Lamp : Prefs.Brush : null;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{(a.State == "todo" ? "Connect " : "")}{a.Name}, {line.Text}");
+        if (wide && a.State == "ok" && opened == "busy") { sheet.Hide(); } opened = a.State;
+        var stamp = $"{a.Key}{a.State}{a.Code}{a.Sends}{a.CanSend}{a.SignIn}{a.Problem}{a.Watching}{a.Got.Count}{string.Join(',', a.Options.Select(o => o.On))}{a.Value}{a.Act}";
         if (!wide || !force && stamp == drawn) return;          // while you are typing, an update never clears the box
         drawn = stamp; more.Children.Clear();
-        more.Children.Add(Soft(a.Gives));
+        more.Children.Add(new StackPanel { Spacing = 4, Children = { new TextBlock { Text = a.Name, Style = Look.Of("Head") }, Soft(a.State is "ok" or "bad" ? a.Line : a.Gives) } });
         if (a.Problem != "") more.Children.Add(new TextBlock { Text = a.Problem, FontSize = 14.5, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Prefs.On(Color.FromArgb(255, 246, 190, 120), 4.8)) });
         if (a.CodeUrl != "")
         {
@@ -93,13 +119,11 @@ public sealed partial class AccountRow : UserControl
         {
             if (a.CanSend)
             {
-                var on = new ToggleSwitch { IsOn = a.Sends, OnContent = $"What you add, rate or finish here also goes to {a.Name}", OffContent = $"Send what you add here to {a.Name} too" };
-                on.Toggled += async (_, _) => { if (on.IsOn == a.Sends) return; if (on.IsOn && !await MainWindow.Now.Sure($"Send your changes to {a.Name}?", $"Titles you add, rate or finish here are also changed on your {a.Name} account. Nothing is ever deleted there. You can switch this off at any time.", "Turn on")) { on.IsOn = false; return; } a.Sends = on.IsOn; await owner.Post("sending", new Ask { Service = a.Key, On = on.IsOn }); };
+                var on = new ToggleSwitch { IsOn = a.Sends, OnContent = $"What I do here goes to {a.Name}", OffContent = $"What I do here goes to {a.Name}" };
+                on.Toggled += async (_, _) => { if (on.IsOn == a.Sends) return; a.Sends = on.IsOn; await owner.Post("sending", new Ask { Service = a.Key, On = on.IsOn }); };
                 more.Children.Add(on);
             }
-            else if (a.Key is "imdb" or "letterboxd") more.Children.Add(Line(Soft(a.Key == "imdb" ? "IMDb takes no changes from other apps. Otium lines up what is missing there and opens each page for you." : "Letterboxd takes no changes from other apps, but it takes a file. Otium makes one with everything that is new."), Look.Button("Update my sites", "Small", MainWindow.Now.Sites)));
-            else if (a.Key is "steam" or "epic") more.Children.Add(Soft($"{a.Name} takes no changes from other apps. When you add something here, its page gets a button that opens the right place on {a.Name}, so it is one click for you."));
-            if (a.Waiting > 0 && a.Key is "mal" or "anilist") more.Children.Add(Line(Soft($"{a.Waiting:N0} titles are on your other sites but not here."), Look.Button("Show the import file", "Small", async () => await owner.Post("open-folder", new Ask())), Look.Button("Import page", "Small", () => Look.Browse(a.Key == "mal" ? "https://myanimelist.net/import.php" : "https://anilist.co/settings/import"))));
+            else if (a.Act == "taken") more.Children.Add(Line(Look.Button("Not yet, open the page again", "Small", () => { Look.Folder(a.Path, true); Look.Browse(a.Url); })));
             more.Children.Add(a.Key == "tmdb" ? Line(Look.Button("Forget the key", "Small", () => Go("disconnect"))) : Line(Look.Button("Update now", "Small", () => Go("refresh")), Look.Button("Disconnect", "Small", async () => { if (await MainWindow.Now.Sure($"Disconnect {a.Name}?", $"Titles that only came from {a.Name} leave this app. Nothing changes on {a.Name} itself, and you can connect it again whenever you like.", "Disconnect")) Go("disconnect"); })));
         }
     }
@@ -134,39 +158,68 @@ public sealed partial class AccountRow : UserControl
     }
 }
 
-/// Every account in one list. Settings shows it, and the first evening.
+/// Every site as a card, one button that brings all of them up to date, and one switch. Your sites shows it, and so do Settings and the first evening.
 public sealed partial class AccountsView : UserControl
 {
-    readonly StackPanel list = new(); readonly List<AccountRow> rows = []; string order = ""; readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(2) };
+    readonly Grid cards = new() { ColumnSpacing = 14, RowSpacing = 14 }; readonly List<SiteCard> all = []; string order = ""; int across; readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(1.6) };
+    readonly TextBlock says = new() { FontSize = 15, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }; readonly Button sync; readonly ToggleSwitch keep = new() { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+    readonly Grid head = new() { ColumnSpacing = 16, Margin = new(0, 0, 0, 18) }, step = new() { ColumnSpacing = 14, Margin = new(0, 22, 0, 0) }; readonly Button key; Account? tmdb; readonly SiteCard keyCard; bool filling;
     public int Connected { get; private set; }
+    /// On the first evening, whose page is dark in both themes.
+    public bool Start { get; }
 
-    public AccountsView()
+    public AccountsView(bool start = false)
     {
-        Content = new StackPanel { Children = { list, new TextBlock { Text = "The logos belong to their owners and only show which service is meant. Otium is not made or endorsed by any of them.", Style = Look.Of("Soft"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new(0, 16, 0, 0) } } }; poll.Tick += (_, _) => _ = Load(); Loaded += (_, _) => _ = Load(); Unloaded += (_, _) => poll.Stop();
+        Start = start;
+        sync = Look.Button("Sync everything", "Lead", Sync); foreach (var w in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto }) head.ColumnDefinitions.Add(new() { Width = w }); Grid.SetColumn(sync, 1); head.Children.Add(says); head.Children.Add(sync); if (start) head.Visibility = Visibility.Collapsed;
+        foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star) }) step.ColumnDefinitions.Add(new() { Width = w }); Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(keep, "Keep my sites in step");
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = "Keep my sites in step", FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, new TextBlock { Text = "What I add, rate or finish here also goes to the sites I sign in to. Nothing is ever deleted there.", Style = Look.Of("Soft"), FontSize = 13.5 } } }; Grid.SetColumn(words, 1); step.Children.Add(keep); step.Children.Add(words);
+        keep.Toggled += async (_, _) => { if (filling) return; var on = keep.IsOn; await Post("sites", new Ask { Op = "keep", On = on }); if (on && Missing() is { Length: > 0 } m) MainWindow.Now.Say($"Sign in to {m} once. Until then nothing can go there."); };
+        keyCard = new(this) { Height = 0, Opacity = 0, IsHitTestVisible = false }; key = Look.Button("Use a TMDB key of your own", "Link", () => keyCard.Expand()); key.Margin = new(-8, 0, 0, 0);
+        var small = new TextBlock { Text = "The logos belong to their owners and only show which service is meant. Otium is not made or endorsed by any of them.", Style = Look.Of("Soft"), FontSize = 12.5, Margin = new(0, 18, 0, 0) };
+        Content = new StackPanel { Children = { head, cards, step, small, new Grid { Height = 32, Margin = new(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { keyCard, key } } } }; if (start) Look.Show(key, false);
+        poll.Tick += (_, _) => _ = Load(); Loaded += (_, _) => _ = Load(); Unloaded += (_, _) => poll.Stop(); SizeChanged += (_, _) => Lay();
     }
+    /// As many beside each other as there is room for, all of one width.
+    void Lay(bool anew = false)
+    {
+        var n = Math.Clamp((int)((ActualWidth + 14) / 214), 1, 5); if (n == across && !anew || ActualWidth < 1) return; across = n; cards.ColumnDefinitions.Clear(); cards.RowDefinitions.Clear();
+        for (var i = 0; i < n; i++) cards.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); for (var i = 0; i <= (all.Count - 1) / n; i++) cards.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        for (var i = 0; i < all.Count; i++) { Grid.SetColumn(all[i], i % n); Grid.SetRow(all[i], i / n); }
+    }
+    /// Reads every list, and takes what is missing to your sites. A site you do not keep in step gets it only when you say so, each time.
+    async void Sync()
+    {
+        var ask = now.Where(a => a is { Act: "send", Sends: false }).ToList(); List<string>? keys = null;
+        if (ask.Count > 0 && await MainWindow.Now.Sure("Send what is missing, too?", $"{string.Join(" and ", ask.Select(a => $"{a.Todo:N0} {(a.Todo == 1 ? "title" : "titles")} to {a.Name}"))}. They are added to your list there, with your rating. Nothing is deleted, and nothing you rated there is changed.", "Yes, send them", "Only read my lists")) keys = [.. ask.Select(a => a.Key)];
+        if (await Post("sites", new Ask { Op = "sync", Keys = keys }) is { Error: null }) _ = MainWindow.Now.Watch(false);
+    }
+    List<Account> now = [];
+    /// Sites whose list is here, but where nothing can go until you sign in.
+    string Missing() => string.Join(" and ", now.Where(a => a.Act == "signin").Select(a => a.Name));
     public async Task Load()
     {
-        var got = await Engine.Get("accounts", Wire.Default.AccountsData);
-        if (got is null) return;
-        // what takes one click comes first; what needs a file or a name after it
-        var all = got.Accounts.OrderBy(a => !a.Easy).ToList(); var now = string.Join(',', all.Select(a => a.Key + a.Easy));
-        if (now != order)
-        {
-            order = now; var had = rows.ToDictionary(r => r.Key); rows.Clear(); list.Children.Clear();
-            foreach (var part in all.GroupBy(a => a.Easy)) { list.Children.Add(new TextBlock { Text = part.Key ? "One click" : "With a file or a name", Style = Look.Of("Head"), Margin = new(0, list.Children.Count == 0 ? 4 : 34, 0, 6) }); foreach (var a in part) { var r = had.GetValueOrDefault(a.Key) ?? new AccountRow(this); rows.Add(r); list.Children.Add(r); } }
-        }
-        for (var i = 0; i < all.Count; i++) rows[i].Fill(all[i]);
-        var done = got.Accounts.Count(a => a.State == "ok"); if (done != Connected) { var had = Connected; Connected = done; if (seen) { MainWindow.Now.Changed(this); if (done > had) _ = MainWindow.Now.Watch(false); } } seen = true;
-        if (got.Accounts.Any(a => a.State == "busy") || waitForSite > Environment.TickCount64) poll.Start(); else poll.Stop();
+        var got = await Engine.Get("sites", Wire.Default.SitesData);
+        if (got is not { Error: null }) return;
+        var list = got.Sites.Where(a => a.Key != "tmdb").ToList(); tmdb = got.Sites.FirstOrDefault(a => a.Key == "tmdb"); if (tmdb is not null) { keyCard.Fill(tmdb); key.Content = tmdb.State == "ok" ? "Your TMDB key" : "Use a TMDB key of your own"; }
+        now = list; var row = string.Join(',', list.Select(a => a.Key));
+        if (row != order) { order = row; all.Clear(); cards.Children.Clear(); foreach (var a in list) { var c = new SiteCard(this); all.Add(c); cards.Children.Add(c); } Lay(true); if (!seen) Motion.Cascade(cards.Children, 0, 16, 28); }
+        for (var i = 0; i < list.Count; i++) all[i].Fill(list[i]);
+        var on = list.Count(a => a.State is "ok" or "bad"); filling = true; keep.IsOn = got.Keep || got.Senders.Count > 0 && list.Where(a => a.CanSend).All(a => a.Sends); filling = false; Look.Show(step, got.Senders.Count > 0 || Missing() != "");
+        var moving = list.Where(a => a.State == "busy" && a.Act == "stop").Select(a => a.Name).ToList(); var reading = got.Busy; sync.Content = reading ? "Reading your lists" : moving.Count > 0 ? "Sending" : "Sync everything"; sync.IsEnabled = !reading && moving.Count == 0; Look.Show(sync, on > 0);
+        says.Text = on == 0 ? "Click the ones you use. Accept there, and you are done." : moving.Count > 0 ? $"Sending to {string.Join(" and ", moving)}. You can go on using the app." : reading ? "This takes a minute or two. You can go on using the app." : Missing() is { Length: > 0 } m ? $"Sign in to {m}, so your ratings can go there." : got.Todo > 0 ? "Some titles are not on all of your sites yet." : "Everything is up to date.";
+        var done = got.Sites.Count(a => a.State == "ok"); if (done != Connected) { var had = Connected; Connected = done; if (seen) { MainWindow.Now.Changed(this); if (done > had) _ = MainWindow.Now.Watch(false); } } seen = true;
+        if (got.Busy || list.Any(a => a.State == "busy") || waitForSite > Environment.TickCount64) poll.Start(); else poll.Stop();
     }
     long waitForSite; bool seen;
     public async Task<Answer?> Post(string what, Ask body)
     {
         var a = await Engine.Post(what, body);
-        if (a is null) MainWindow.Now.Say("The app's engine did not answer. Try again."); else if (a.Error is not null) MainWindow.Now.Say(char.ToUpper(a.Error[0]) + a.Error[1..]);
+        if (a is null) MainWindow.Now.Say("The app's engine did not answer. Try again."); else if (a.Error is { Length: > 0 }) MainWindow.Now.Say(char.ToUpper(a.Error[0]) + a.Error[1..]);
         if (what == "signin") waitForSite = Environment.TickCount64 + 600_000;
         await Load(); return a;
     }
+    public IReadOnlyList<SiteCard> Cards => all;
     /// The seven switches, also used on the first evening.
     public static UIElement Kinds(Action<List<string>> changed)
     {

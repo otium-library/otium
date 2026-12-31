@@ -26,7 +26,7 @@ public sealed partial class TierPicture : UserControl, IOver
         _ = Late();
     }
     /// A cover that does not come does not hold up the picture: its name stands there.
-    async Task Late() { for (var i = 0; i < 100 && waiting > 0 && !shut; i++) await Task.Delay(100); await Task.Delay(150); if (shut) return; ready = true; save.IsEnabled = copy.IsEnabled = true; Look.Put(note, null); if (FocusState == FocusState.Unfocused) save.Focus(FocusState.Programmatic); }
+    async Task Late() { for (var i = 0; i < 100 && waiting > 0 && !shut; i++) await Task.Delay(100); await Task.Delay(150); if (shut) return; ready = true; save.IsEnabled = copy.IsEnabled = true; Look.Put(note, null); if (FocusState == FocusState.Unfocused) save.Focus(MainWindow.How); }
 
     Grid Make(List<(string Name, IReadOnlyList<Tile> Tiles)> rows)
     {
@@ -72,7 +72,7 @@ public sealed partial class TierPicture : UserControl, IOver
     });
     internal static string File_(string name) { var s = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c)).Trim(' ', '.'); return s == "" ? "Tier list" : s; }
     internal bool Ready => ready;
-    public void Land() { if (ready) save.Focus(FocusState.Programmatic); }
+    public void Land() { if (ready) save.Focus(MainWindow.How); }
     public bool Key(VirtualKey k) { if (k != VirtualKey.Escape) return false; MainWindow.Now.Shut(); return true; }
     public void Closing() => shut = true;
 }

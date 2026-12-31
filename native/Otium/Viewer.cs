@@ -106,7 +106,7 @@ public sealed partial class Viewer : UserControl, IOver
         else if (k == VirtualKey.Escape) MainWindow.Now.Shut(); else return false;
         return true;
     }
-    public void Land() => after.Focus(FocusState.Programmatic);
+    public void Land() => after.Focus(MainWindow.How);
     public void Closing()
     {
         closed = true; turn++; if (Look.Picture(all[at].Holder) is { } back) { Motion.Take("picback", picture); Motion.Give("picback", back); }        // it goes back to its place in the row
@@ -170,7 +170,11 @@ public sealed partial class Theatre : UserControl, IOver
         box.Child = null; if (web is not null) { try { web.Close(); } catch (Exception) { } web = null; }
         if (film is not null) { var p = film.MediaPlayer; film.SetMediaPlayer(null); p?.Dispose(); film = null; }
     }
-    public bool Key(VirtualKey k) { if (k == VirtualKey.Escape) { MainWindow.Now.Shut(); return true; } if (k == VirtualKey.Space && film?.MediaPlayer is { } p) { if (p.PlaybackSession.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing) p.Pause(); else p.Play(); return true; } return false; }
-    public void Land() => (next.Visibility == Visibility.Visible ? next : site).Focus(FocusState.Programmatic);
+    public bool Key(VirtualKey k) { switch (k) { case VirtualKey.Escape: MainWindow.Now.Shut(); return true; case VirtualKey.Space or VirtualKey.K: Pause(); return true; case VirtualKey.J: Skip(-10); return true; case VirtualKey.L: Skip(10); return true; } return false; }
+    /// Stops the video, or lets it go on.
+    public void Pause() { if (film?.MediaPlayer is not { } p) Ask_("pause"); else if (p.PlaybackSession.PlaybackState == Windows.Media.Playback.MediaPlaybackState.Playing) p.Pause(); else p.Play(); }
+    public void Skip(int by) { if (film?.MediaPlayer is not { } p) Ask_(by.ToString()); else p.PlaybackSession.Position += TimeSpan.FromSeconds(by); }
+    void Ask_(string what) { try { web?.CoreWebView2?.PostWebMessageAsString(what); } catch (Exception) { } }        // it is just being closed
+    public void Land() => (next.Visibility == Visibility.Visible ? next : site).Focus(MainWindow.How);
     public void Closing() { closed = true; Empty(); MainWindow.Now.Full(false); }
 }

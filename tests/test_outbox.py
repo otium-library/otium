@@ -1,4 +1,4 @@
-"""Update my sites: what a site lacks, the file for Letterboxd, the cards for IMDb, and what counts as done."""
+"""Your sites: what a site lacks, the file for Letterboxd, the cards for IMDb, and what counts as done."""
 import csv
 import os
 import time

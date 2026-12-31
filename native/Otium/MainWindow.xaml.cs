@@ -37,8 +37,8 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true; SetTitleBar(Drag);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.TitleBar.ButtonBackgroundColor = AppWindow.TitleBar.ButtonInactiveBackgroundColor = Color.FromArgb(0, 0, 0, 0); Dress();
-        dot.BorderBrush = ground; ring.Stroke = ink; edges = InputNonClientPointerSource.GetForWindowId(AppWindow.Id); var mark = Look.Mark(21); mark.VerticalAlignment = VerticalAlignment.Center; word.IsTextScaleFactorEnabled = false;
-        Brand.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Children = { mark, word } }; ProfileButton.Content = new Grid { Children = { ring, face, dot } }; Look.Press(ProfileButton); Look.Press(Brand);
+        dot.BorderBrush = BellCount.BorderBrush = ground; ring.Stroke = BellRing.Stroke = ink; BellCount.Background = new SolidColorBrush(Red); edges = InputNonClientPointerSource.GetForWindowId(AppWindow.Id); var mark = Look.Mark(21); mark.VerticalAlignment = VerticalAlignment.Center; word.IsTextScaleFactorEnabled = false;
+        Brand.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 11, Children = { mark, word } }; ProfileButton.Content = new Grid { Children = { ring, face, dot } }; Look.Press(ProfileButton); Look.Press(BellButton); Look.Press(Brand);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "otium.ico"));
         if (global::Otium.Place.Local)                                // so that nobody takes it for the real one
         {
@@ -52,7 +52,7 @@ public sealed partial class MainWindow : Window
         spot = new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h); var kept = Place(scale); AppWindow.MoveAndResize(spot);
         if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = (int)(880 * scale); p.PreferredMinimumHeight = (int)(620 * scale); if (kept) p.Maximize(); }
         AppWindow.Changed += (_, e) => { if ((e.DidPositionChange || e.DidSizeChange) && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored }) spot = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height); };
-        pad.Tick += (_, _) => Pad(); pad.Start();
+        pad.Tick += (_, _) => Pad(); pad.Start(); Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(Moused), true); Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => { keyed = false; adrift = true; }), true); Root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler((_, _) => adrift = true), true);
         hush.Tick += (_, _) => Quiet();
         Activated += (_, e) => active = e.WindowActivationState != WindowActivationState.Deactivated;
         VisibilityChanged += (_, e) => { if (e.Visible) Wake(); else Sleep(); };
@@ -86,6 +86,7 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         if (Environment.GetEnvironmentVariable("EH_AUDIT") is { } where) { Home(); await Tour(where); return; }
 #endif
+        _ = Later(); async Task Later() { await Task.Delay(1500); Pads.Begin(); }
         Home(); Updates.Begin(); _ = Watch(false); _ = Attention(); Tell.Begin(); if (State.Cloud) _ = Cloud.Follow(); if (State.Online) _ = Public.Follow();
     }
     public async Task Refresh()
@@ -105,13 +106,14 @@ public sealed partial class MainWindow : Window
 
     /* ------------------------------------------------ the bar */
     void OnBar(object sender, SizeChangedEventArgs e) => Arrange();
-    /// The mark stands in line with the page under it, search and you at the right, the sections between them with as much room on one side as on the other. When room gets short, the search becomes its sign, then the name goes, then the mark.
+    /// The mark stands in line with the page under it, search and you at the right, the sections between them with as much room on one side as on the other. When room gets short, the search becomes its sign, then the name goes, then the mark, then the sections move together.
     void Arrange()
     {
-        double all = Bar.ActualWidth, tabs = Tabs.ActualWidth; if (all < 10) return; const double mark = 26, name = 62, wide = 196, gap = 20;
+        double all = Bar.ActualWidth, joints = Math.Max(0, Tabs.Children.Count - 1), tabs = Tabs.ActualWidth - Tabs.Spacing * joints; if (all < 10) return; const double mark = 26, name = 62, wide = 196, gap = 20;
         var right = Math.Max(138, AppWindow.TitleBar.RightInset / Root.XamlRoot.RasterizationScale) + 14; Tools.Margin = new(0, 0, right, 0);
-        if (Asking.Children.Count > 0) { Asking.Margin = new(56, 0, right + 32 + gap, 0); Look.Show(Brand, false); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Reach); return; }        // while you search, the bar is the search
-        if (tabs < 1) return; var room = all - right - 44;       // what is left for all but your picture
+        if (Asking.Children.Count > 0) { Asking.Margin = new(56, 0, right + 76 + gap, 0); Look.Show(Brand, false); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Reach); return; }        // while you search, the bar is the search
+        if (tabs < 1) return; var room = all - right - 88;       // what is left for all but the bell and your picture
+        var tight = 56 + tabs + gap + 32 > room; Tabs.Spacing = tight ? -6 : 0; Tools.Spacing = tight ? 8 : 12; if (tight) { tabs -= 6 * joints; room += 8; }        // the narrowest window: the sections move together
         double Need(bool field, bool word, bool sun) => 56 + (sun ? mark + (word ? name : 0) + gap : 0) + tabs + gap + (field ? wide : 32);
         var field = Need(true, true, true) <= room; var words = field || Need(false, true, true) <= room; var sun = words || Need(false, false, true) <= room;
         SearchButton.Width = field ? wide : 32; Look.Show(SearchWord, field); Look.Show(SearchKeys, field); Glass.Margin = field ? new(12, 0, 0, 0) : new(9.5, 0, 0, 0); Look.Show(word, words); Look.Show(Brand, sun);
@@ -127,8 +129,8 @@ public sealed partial class MainWindow : Window
         else if (Bar.Visibility == Visibility.Visible) foreach (var e in new FrameworkElement[] { BackButton, Brand, Middle, Tools, Asking }) Cut(e);
         edges.SetRegionRects(NonClientRegionKind.Passthrough, [.. holes]);
     }
-    /// A dot on your picture: there is news, an account needs a look, or a new version waits.
-    public async Task Attention() { if (await Engine.Get("state?full=1", Wire.Default.AppState) is { } s) (State.Bad, State.Todo, State.News) = (s.Bad, s.Todo, s.News); Look.Show(dot, State.Bad > 0 || State.News > 0 || Updates.Now is { State: "ready" or "found" }); }
+    /// The number on the bell, and a dot on your picture: an account needs a look, or a new version waits.
+    public async Task Attention() { if (await Engine.Get("state?full=1", Wire.Default.AppState) is { } s) { (State.Bad, State.Todo) = (s.Bad, s.Todo); Left(s.News); } Look.Show(dot, State.Bad > 0 || Updates.Now is { State: "ready" or "found" }); }
     void OnProfile(object sender, RoutedEventArgs e)
     {
         var fly = new Flyout { FlyoutPresenterStyle = new Style(typeof(FlyoutPresenter)) { BasedOn = Look.Of("Sheet"), Setters = { new Setter(FrameworkElement.RequestedThemeProperty, Prefs.Theme) } }, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight }; var list = new StackPanel { Spacing = 2, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled };
@@ -142,14 +144,15 @@ public sealed partial class MainWindow : Window
         var me = new Button { Style = Look.Of("Item"), Height = 68, Padding = new(10, 0, 10, 0), Content = head }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(me, "Your profile"); me.Click += (_, _) => { fly.Hide(); Profile(); }; list.Children.Add(me);
         list.Children.Add(new Border { Height = 1, Background = Look.Ink(0x1C), Margin = new(10, 6, 10, 6) });
         if (Updates.Now is { State: "ready" } u) One("\uE896", u.Stuck != "" ? $"Install version {u.Version}" : $"Restart for version {u.Version}", null, () => _ = u.Stuck != "" ? Updates.ByHand() : Updates.Restart());
-        One("\uE77B", "Your profile", null, Profile); One("\uE8FD", "Tier lists", null, Ranks); if (State.Online) One("\uE716", "Find a profile", null, Others); var news = One("\uEA8F", "Notifications", New(), Notices); string? New() => State.News > 0 ? $"{State.News:N0} new" : null; One("\uE713", "Settings", null, () => Settings("look")); One("\uE71B", "Accounts", State.Bad > 0 ? State.Bad == 1 ? "1 needs a look" : $"{State.Bad} need a look" : null, Accounts);
-        var sites = One("\uE895", "Update my sites", Left(), Sites); string? Left() => State.Todo > 0 ? $"{State.Todo:N0} to do" : null;
-        _ = Count(); async Task Count() { await Attention(); Say_(sites, "Update my sites", Left()); Say_(news, "Notifications", New()); }
+        One("\uE77B", "Your profile", null, Profile); One("\uE8FD", "Tier lists", null, Ranks); if (State.Online) One("\uE716", "Find a profile", null, Others); One("\uE713", "Settings", null, () => Settings("look"));
+        var sites = One("\uE71B", "Your sites", Left(), Sites); string? Left() => State.Bad > 0 ? State.Bad == 1 ? "1 needs a look" : $"{State.Bad} need a look" : null;
+        _ = Count(); async Task Count() { await Attention(); Say_(sites, "Your sites", Left()); }
         static void Say_(Button b, string name, string? end) { if (b.Content is Grid g && g.Children.Last() is TextBlock t) { t.Text = end ?? ""; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, end is null ? name : $"{name}, {end}"); } }
         list.RequestedTheme = Prefs.Theme; fly.Opened += (_, _) => { if (Motion.Up<FlyoutPresenter>(list) is { } p) p.RequestedTheme = Prefs.Theme; };      // the button it hangs on may stand on a dark picture
         fly.Content = list; fly.ShowAt(ProfileButton);
     }
     public void Sites() { if (view is not SitesView) Push(() => new SitesView()); }
+    public void Walk() => Push(() => new WalkView());
     void Profile() { if (view is not ProfileView) Push(() => new ProfileView()); }
     /// Profiles of other people: by name, or with the link they sent.
     public void Others() { if (view is SearchView s) s.For("profile"); else Push(() => new SearchView("", "profile")); }
@@ -166,7 +169,7 @@ public sealed partial class MainWindow : Window
         else if (to.Url is not null) Look.Browse(to.Url); else if (to.Go == "profile") Profile(); else if (to.Go is { } part && Place(part) >= 0) Go(part);
     }
     public void Settings(string part) { if (view is SettingsView s) s.Open(part); else { SettingsView.At = part; Push(() => new SettingsView(SettingsView.At)); } }
-    public void Accounts() => Settings("accounts");
+    public void Accounts() => Sites();
     public void Pictures(bool round) => Push(() => new PickView(round));
     public void Pick(string list) => Push(() => new FunView(list));
     public void Play(Func<UserControl> game) => Push(game);
@@ -188,15 +191,15 @@ public sealed partial class MainWindow : Window
         var last = view; Put(Make(to), () => Make(Place(mode) < 0 ? mode = "home" : mode), way * 70, way == 0 ? 20 : 0);
         if (last is not null) After(last, () => { (last as IScreen)?.Sleep(); Host.Children.Remove(last); });
         var tab = Tabs.Children.Cast<RadioButton>().FirstOrDefault(t => (string)t.Tag == to);
-        tab?.Focus(tab.FocusState == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Pointer);       // so the page starts at its top; a ring only for those who came by keyboard
+        tab?.Focus(tab.FocusState == FocusState.Keyboard || keyed ? FocusState.Keyboard : FocusState.Pointer);       // so the page starts at its top; a ring only for those who came by keyboard
     }
     /// The last screen stays under the new one until that has arrived, then it goes.
     async void After(UserControl last, Action then) { last.IsHitTestVisible = false; if (Look.Motion) await Task.Delay(330); last.IsHitTestVisible = true; if (view != last) then(); }
     void Mark()
     {
-        var own = view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or SearchView or PickView or CoverView or OthersView or TheirsView or ListView_ { Others: true };        // these belong to no section
+        var own = view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or WalkView or NoticesView or SearchView or PickView or CoverView or OthersView or TheirsView or ListView_ { Others: true };        // these belong to no section
         foreach (RadioButton t in Tabs.Children) t.IsChecked = !own && (string)t.Tag == mode;
-        Look.Show(ring, view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or NoticesView or PickView); SearchButton.Background = veil; SearchButton.Foreground = ink;
+        Look.Show(ring, view is ProfileView or TiersView or TierView or TierAddView or SettingsView or SitesView or WalkView or PickView); Look.Show(BellRing, view is NoticesView); SearchButton.Background = BellButton.Background = veil; SearchButton.Foreground = BellButton.Foreground = ink;
         var field = (view as SearchView)?.Field; if (Asking.Children.FirstOrDefault() != field) { Asking.Children.Clear(); if (field is not null) Asking.Children.Add(field); }
         Look.Show(Asking, field is not null); Look.Show(Middle, field is null); Look.Show(SearchButton, field is null); Arrange();
         Glide();
@@ -235,7 +238,7 @@ public sealed partial class MainWindow : Window
         past.Push((view, at is null ? null : new(at), from, make)); Sound.Stop();
         var deep = past.Skip(1).FirstOrDefault().View;
         Put(next, how, 0, from is null ? 34 : 14); After(last, () => { last.Visibility = Visibility.Collapsed; (deep as IScreen)?.Sleep(); });      // only the last screen keeps its pictures
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (view == next) ((IScreen)next).Land(); });
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (view == next) { ((IScreen)next).Land(); Found(); } });
     }
     public bool Back()
     {
@@ -249,7 +252,7 @@ public sealed partial class MainWindow : Window
         if (gone is TitleView page && from is not null) page.Tell(from); if (old.Remove(last)) _ = s.Fresh();
         if (past.Count > 0 && past.Peek().View is IScreen near) near.Wake();
         last.UpdateLayout(); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Motion.Give("back", Look.Picture(from?.Holder)));      // the cover flies back to its shelf
-        if (focus is not null && focus.TryGetTarget(out var c) && c.IsLoaded) c.Focus(FocusState.Programmatic);
+        if (focus is not null && focus.TryGetTarget(out var c) && c.IsLoaded) c.Focus(How); else Found();
         return true;
     }
 
@@ -258,16 +261,16 @@ public sealed partial class MainWindow : Window
     public void Over(UserControl o)
     {
         Shut(); Sound.Stop(); under = FocusManager.GetFocusedElement(Root.XamlRoot) is Control c ? new(c) : null;
-        over = o; Above.Children.Add(o); Above.Visibility = Visibility.Visible; Reach(); Motion.FadeIn(o, 200); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (over == o) ((IOver)o).Land(); });
+        over = o; Above.Children.Add(o); Above.Visibility = Visibility.Visible; Reach(); Motion.FadeIn(o, 200); DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => { if (over != o) return; ((IOver)o).Land(); if (keyed) (FocusManager.GetFocusedElement(Root.XamlRoot) as Control)?.Focus(FocusState.Keyboard); });
     }
     public void Shut()
     {
         if (over is null) return;
-        ((IOver)over).Closing(); over = null; Above.Children.Clear(); Above.Visibility = Visibility.Collapsed; Reach(); if (under is not null && under.TryGetTarget(out var c) && c.IsLoaded) c.Focus(FocusState.Programmatic); under = null;
+        ((IOver)over).Closing(); over = null; Above.Children.Clear(); Above.Visibility = Visibility.Collapsed; Reach(); if (under is not null && under.TryGetTarget(out var c) && c.IsLoaded) c.Focus(How); under = null;
     }
     bool filled, active = true;
     /// A video asked for the whole screen, or gives it back.
-    public void Full(bool on) { if (on == filled) return; filled = on; Bar.Visibility = on ? Visibility.Collapsed : Visibility.Visible; AppWindow.SetPresenter(on ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped); }
+    public void Full(bool on) { if (on == filled) return; filled = on; Bar.Visibility = on ? Visibility.Collapsed : Visibility.Visible; AppWindow.SetPresenter(on || whole ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped); }
     /// Nothing is going on in front of the page.
     public bool Calm => active && over is null && !asleep && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count == 0;
 
@@ -298,7 +301,7 @@ public sealed partial class MainWindow : Window
             await Task.Delay(i < 8 ? 1500 : 3000); if (await Engine.Get("state?full=1", Wire.Default.AppState) is not { } s) break;
             if (s.Busy) { saw = true; continue; }
             if (!saw && i < 8) continue; if (!saw) break;
-            if (tell) Say(s.Bad > 0 ? "Updated. An account needs a look, see Accounts under your picture." : "Every account is up to date"); Changed(tell || view is SectionView { Down: < 40 } ? null : view); break;       // never under the hands of somebody who is reading
+            if (tell) Say(s.Bad > 0 ? "Updated. A site needs a look, see Your sites under your picture." : "Every account is up to date"); Changed(tell || view is SectionView { Down: < 40 } ? null : view); break;       // never under the hands of somebody who is reading
         }
         watching = false; await Attention();
     }
@@ -369,15 +372,10 @@ public sealed partial class MainWindow : Window
         Say(say ?? (kind == "music" ? $"Saved {title}" : kind == "game" ? $"{title} is on your wishlist" : $"{title} is on your plan"), key is null || a.Uid is null ? null : async () => { await Engine.Post("do", new Ask { Op = "undo", Key = key, Uid = a.Uid }); after?.Invoke(); Changed(); });
     }
     /// What a new version brought.
-    public async void News(UpdateData? u)
+    public async void News(UpdateData? u) { if (u is not null) await NewsBox.Show(Root.XamlRoot, u); }
+    public async Task<bool> Sure(string title, string text, string yes, string no = "Not now")
     {
-        if (u is null) return; var list = new StackPanel { Spacing = 10, Width = 480 };
-        foreach (var n in u.News.Count > 0 ? u.News : ["Small repairs."]) list.Children.Add(new TextBlock { Text = n.StartsWith("- ") ? n[2..] : n.TrimStart('#', ' '), TextWrapping = TextWrapping.Wrap, FontSize = 14.5, LineHeight = 22, FontWeight = n.StartsWith('#') ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal });
-        await new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Prefs.Theme, Title = "New in " + u.Now, Content = new ScrollViewer { Content = list, MaxHeight = 460, Padding = new(0, 0, 14, 0) }, CloseButtonText = "Close", CloseButtonStyle = Look.Of("Act"), CornerRadius = new(18) }.ShowAsync();
-    }
-    public async Task<bool> Sure(string title, string text, string yes)
-    {
-        var d = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Prefs.Theme, Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14.5 }, PrimaryButtonText = yes, CloseButtonText = "Not now", PrimaryButtonStyle = Look.Of("Lead"), CloseButtonStyle = Look.Of("Act"), CornerRadius = new(18) };
+        var d = new ContentDialog { XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Enabled, XamlRoot = Root.XamlRoot, RequestedTheme = Prefs.Theme, Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 14.5 }, PrimaryButtonText = yes, CloseButtonText = no, PrimaryButtonStyle = Look.Of("Lead"), CloseButtonStyle = Look.Of("Act"), CornerRadius = new(18) };
         return await d.ShowAsync() == ContentDialogResult.Primary;
     }
 
@@ -387,24 +385,32 @@ public sealed partial class MainWindow : Window
     /// Somebody is moving from one thing to the next with the keys or the controller. Only then the page follows; when a button is taken away and Windows hands the keyboard to a cover further down, it stays where it is.
     public bool Walking => Environment.TickCount64 - walked < 500;
     long walked = -1000;
+    /// The last thing used was a key or a controller, not the mouse: then you always see where you are.
+    bool keyed; public static FocusState How => Now.keyed ? FocusState.Keyboard : FocusState.Programmatic;
+    /// A new screen put the keyboard somewhere. Whoever steers with it gets to see where, and is never left behind on the screen before.
+    void Found()
+    {
+        if (!keyed || over is not null || Front() is not null || view is null) return; var at = FocusManager.GetFocusedElement(Root.XamlRoot) as Control;
+        if (at is not null && (Inside(at, view) || Inside(at, Bar))) { if (at.FocusState != FocusState.Keyboard) at.Focus(FocusState.Keyboard); } else First(view);
+    }
     void OnEarlyKey(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key is VirtualKey.Tab or VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down) walked = Environment.TickCount64;
-        if (over is IOver o) { if (FocusManager.GetFocusedElement(Root.XamlRoot) is not Button || e.Key is not (VirtualKey.Enter or VirtualKey.Space)) e.Handled = o.Key(e.Key); return; }
+        if (e.Key is VirtualKey.Tab or VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down or VirtualKey.Enter) { if (e.Key != VirtualKey.Enter) walked = Environment.TickCount64; keyed = true; }
+        if (e.Key is VirtualKey.PageDown or VirtualKey.PageUp or VirtualKey.Home or VirtualKey.End) adrift = true;
+        if (e.Key is >= VirtualKey.GamepadA and <= VirtualKey.GamepadRightThumbstickLeft) { e.Handled = true; return; }       // Windows would press it a second time
+        if (over is IOver o) { if (FocusManager.GetFocusedElement(Root.XamlRoot) is not Button || e.Key is not (VirtualKey.Enter or VirtualKey.Space)) e.Handled = o.Key(e.Key) || Way(e.Key) is { } to && Step(to); return; }
         if (e.Key == VirtualKey.Escape && !(FocusManager.GetFocusedElement(Root.XamlRoot) is ComboBoxItem) && Back()) e.Handled = true;
         else if (e.Key == VirtualKey.F && Held(VirtualKey.Control)) { OnSearch(this, e); e.Handled = true; }
         else if (e.Key == VirtualKey.Left && Held(VirtualKey.Menu)) { Back(); e.Handled = true; }
         else if (!Typing(FocusManager.GetFocusedElement(Root.XamlRoot)) && !Held(VirtualKey.Control) && !Held(VirtualKey.Menu) && Host.Visibility == Visibility.Visible && view is IScreen s && FocusManager.GetFocusedElement(Root.XamlRoot) is var on && !(on is FrameworkElement f && Inside(f, Bar)) && on is not ComboBoxItem && s.Key(e.Key)) e.Handled = true;
         else if (e.Key == VirtualKey.Enter && FocusManager.GetFocusedElement(Root.XamlRoot) is RadioButton choice) { Press(choice); e.Handled = true; }
-        else if (e.Key is VirtualKey.Left or VirtualKey.Up or VirtualKey.Right or VirtualKey.Down && !Held(VirtualKey.Shift) && !Held(VirtualKey.Control) && FocusManager.GetFocusedElement(Root.XamlRoot) is Button or RadioButton)      // tabs and choices would keep these keys to themselves
-            e.Handled = Step(e.Key switch { VirtualKey.Left => FocusNavigationDirection.Left, VirtualKey.Right => FocusNavigationDirection.Right, VirtualKey.Up => FocusNavigationDirection.Up, _ => FocusNavigationDirection.Down });
+        else if (e.Key is VirtualKey.Left or VirtualKey.Up or VirtualKey.Right or VirtualKey.Down && !Held(VirtualKey.Shift) && !Held(VirtualKey.Control) && Lets(FocusManager.GetFocusedElement(Root.XamlRoot), e.Key))
+            e.Handled = Step(Way(e.Key)!.Value);
+        else if (e.Key is VirtualKey.F1) { _ = Hints.Sheet(Root.XamlRoot); e.Handled = true; }
     }
-    static void Press(FrameworkElement on)
-    {
-        if (on is RadioButton r) ((Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider)new Microsoft.UI.Xaml.Automation.Peers.RadioButtonAutomationPeer(r)).Select();
-        else if (on is Microsoft.UI.Xaml.Controls.Primitives.ToggleButton t) ((Microsoft.UI.Xaml.Automation.Provider.IToggleProvider)new Microsoft.UI.Xaml.Automation.Peers.ToggleButtonAutomationPeer(t)).Toggle();
-        else if (on is Button b) ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
-    }
+    static FocusNavigationDirection? Way(VirtualKey k) => k switch { VirtualKey.Left => FocusNavigationDirection.Left, VirtualKey.Right => FocusNavigationDirection.Right, VirtualKey.Up => FocusNavigationDirection.Up, VirtualKey.Down => FocusNavigationDirection.Down, _ => null };
+    /// Tabs and choices would keep the arrows to themselves, and a closed list would change what it says while you only pass by. In a line of text, up and down lead out of it.
+    bool Lets(object? on, VirtualKey k) => on is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase or ToggleSwitch or ComboBox { IsDropDownOpen: false } || k is VirtualKey.Up or VirtualKey.Down && (on is TextBox { AcceptsReturn: false } t && !Inside(t, Bar) || on is PasswordBox);
     /// X on a cover: in a tier list it is moved, anywhere else put into one.
     void Seat()
     {
@@ -415,56 +421,41 @@ public sealed partial class MainWindow : Window
     bool Step(FocusNavigationDirection go)
     {
         walked = Environment.TickCount64;
-        if (over is IOver o) return o.Key(go switch { FocusNavigationDirection.Left => VirtualKey.Left, FocusNavigationDirection.Right => VirtualKey.Right, FocusNavigationDirection.Up => VirtualKey.Up, _ => VirtualKey.Down });
-        if (FocusManager.GetFocusedElement(Root.XamlRoot) is not FrameworkElement at) return FocusManager.TryMoveFocus(FocusNavigationDirection.Down, new FindNextElementOptions { SearchRoot = Host });
-        if (!Inside(at, Root)) { DependencyObject top = at; while (VisualTreeHelper.GetParent(top) is { } up) top = up; return (FocusManager.FindNextElement(go, new FindNextElementOptions { SearchRoot = top }) as Control)?.Focus(FocusState.Keyboard) ?? true; }       // a small sheet is open over the page: the controller stays in it
+        var at = FocusManager.GetFocusedElement(Root.XamlRoot) as FrameworkElement;
+        if (Front()?.Child is { } sheet)                                                      // a small sheet is open over the page: you stay in it
+        {
+            if (at is null || !Inside(at, sheet) || at is FlyoutPresenter or MenuFlyoutPresenter or ContentDialog or ScrollViewer) { First(sheet); return true; }
+            if (Next(at, go, sheet) is { } c) c.Focus(FocusState.Keyboard); else if (go is FocusNavigationDirection.Up or FocusNavigationDirection.Down) Roll_(go); return true;
+        }
+        if (over is IOver o)
+        {
+            if (held != 0 && o.Key(go switch { FocusNavigationDirection.Left => VirtualKey.Left, FocusNavigationDirection.Right => VirtualKey.Right, FocusNavigationDirection.Up => VirtualKey.Up, _ => VirtualKey.Down })) return true;
+            if (at is null || !Inside(at, Above)) First(Above); else Next(at, go, Above)?.Focus(FocusState.Keyboard); return true;
+        }
+        if (at is null || !Inside(at, Root)) { First(view); return true; }
         var inBar = Inside(at, Bar); var side = go is FocusNavigationDirection.Left or FocusNavigationDirection.Right;
         if (inBar && go == FocusNavigationDirection.Up) return true;
-        var next = FocusManager.FindNextElement(go, new FindNextElementOptions { SearchRoot = inBar && side ? Bar : Host }) as Control;
-        if (next is not null && side && !Level(at, next)) next = null;
-        if (next is null && go == FocusNavigationDirection.Up && !inBar && view!.GetType() != typeof(WelcomeView)) next = Tabs.Children.Cast<RadioButton>().FirstOrDefault(t => (string)t.Tag == mode);
-        return next?.Focus(FocusState.Keyboard) ?? side;                                  // at the end of a row an arrow does nothing
+        if (Motion.Up<SiteCard>(at)?.Way((Control)at, go) is { } own) return Onto(own);
+        if (Seen(at, go) is { } there) return Onto(there);
+        var next = Next(at, go, inBar && side ? Bar : view!);
+        if (next is null && go == FocusNavigationDirection.Up && !inBar && view!.GetType() != typeof(WelcomeView)) { next = Tabs.Children.Cast<RadioButton>().FirstOrDefault(t => (string)t.Tag == mode); if (next is not null && Roller(view) is { VerticalOffset: > 0 } s) s.ChangeView(null, 0, null, !Look.Motion); }       // whoever is at the sections sees the top of the page
+        if (next is null && !side && Roll_(go)) return true;                                  // only words from here on: they are scrolled
+        return next is null ? side : Onto(next);                                  // at the end of a row an arrow does nothing
+    }
+    bool Roll_(FocusNavigationDirection go)
+    {
+        if (Roller(Stage) is not { } s) return false; var to = Math.Clamp(s.VerticalOffset + (go == FocusNavigationDirection.Up ? -140 : 140), 0, s.ScrollableHeight); if (Math.Abs(to - s.VerticalOffset) < 1) return false; s.ChangeView(null, to, null, !Look.Motion); return true;
     }
     static bool Inside(DependencyObject? it, DependencyObject what) { for (; it is not null; it = VisualTreeHelper.GetParent(it)) if (ReferenceEquals(it, what)) return true; return false; }
-    bool Level(FrameworkElement a, FrameworkElement b)
-    {
-        double A = a.TransformToVisual(Root).TransformPoint(default).Y, B = b.TransformToVisual(Root).TransformPoint(default).Y;
-        return A < B + b.ActualHeight && B < A + a.ActualHeight;
-    }
     void OnKey(object sender, KeyRoutedEventArgs e)
     {
         if (Typing(e.OriginalSource) || over is not null || Bar.Visibility != Visibility.Visible) return;
         var n = e.Key - VirtualKey.Number1;
         if (n >= 0 && n < Tabs.Children.Count) { Go((string)((RadioButton)Tabs.Children[n]).Tag); e.Handled = true; }
-        else if (e.Key == VirtualKey.F11) { AppWindow.SetPresenter(AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen ? AppWindowPresenterKind.Overlapped : AppWindowPresenterKind.FullScreen); e.Handled = true; }
+        else if (e.Key == VirtualKey.F11) { Whole(); e.Handled = true; }
         else if (e.Key == VirtualKey.Back) { Back(); e.Handled = true; }
     }
     void OnPress(object sender, PointerRoutedEventArgs e) { if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed) { if (over is not null) Shut(); else Back(); e.Handled = true; } }
-
-    readonly DispatcherTimer pad = new() { Interval = TimeSpan.FromSeconds(2) };      // looked for every 2 seconds, read quickly only while one is in use
-    ushort held; long repeatAt;
-    void Pad()
-    {
-        var on = XInputGetState(0, out var x) == 0;
-        var want = TimeSpan.FromMilliseconds(on && !asleep ? 33 : 2000); if (pad.Interval != want) pad.Interval = want;
-        if (!on || asleep || GetForegroundWindow() != WinRT.Interop.WindowNative.GetWindowHandle(this)) return;
-        var b = x.Buttons; const short far = 18000;
-        if (x.LY > far) b |= 1; if (x.LY < -far) b |= 2; if (x.LX < -far) b |= 4; if (x.LX > far) b |= 8;
-        var now = Environment.TickCount64; var fresh = (ushort)(b & ~held);
-        if ((b & 15) != 0 && (b & 15) == (held & 15) && now >= repeatAt) { fresh |= (ushort)(b & 15); repeatAt = now + 140; } else if ((fresh & 15) != 0) repeatAt = now + 420;
-        held = b;
-        var go = (fresh & 1) != 0 ? FocusNavigationDirection.Up : (fresh & 2) != 0 ? FocusNavigationDirection.Down : (fresh & 4) != 0 ? FocusNavigationDirection.Left : (fresh & 8) != 0 ? FocusNavigationDirection.Right : FocusNavigationDirection.None;
-        if (go != FocusNavigationDirection.None) Step(go);
-        if ((fresh & 0x1000) != 0 && FocusManager.GetFocusedElement(Root.XamlRoot) is FrameworkElement f) Press(f);   // A
-        if ((fresh & 0x2000) != 0) { if (over is not null) { Shut(); return; } if (Tiers.Shut()) return; Back(); } if (over is not null) return;                                                                            // B
-        if ((fresh & 0x4000) != 0) Seat();                                                                            // X
-        if ((fresh & 0x8000) != 0) OnSearch(this, new());                                                             // Y
-        if ((fresh & 0x300) != 0 && Tabs.Children.Count > 0)                                                          // shoulders
-        {
-            var i = Tabs.Children.Cast<RadioButton>().ToList().FindIndex(c => (string)c.Tag == mode) + ((fresh & 0x200) != 0 ? 1 : -1);
-            if (i >= 0 && i < Tabs.Children.Count) Go((string)((RadioButton)Tabs.Children[i]).Tag);
-        }
-    }
 
     /* ------------------------------------------------ out of sight, out of memory */
     void Sleep()
@@ -477,13 +468,11 @@ public sealed partial class MainWindow : Window
         foreach (var wait in new[] { 60, 1500, 4000 })
         {
             await Task.Delay(wait); if (!asleep) return;
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1);
+            await Task.Run(() => { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1); });      // never on this thread: see Program.Plain
         }
     }
     void Wake() { if (!asleep) return; asleep = false; (view as IScreen)?.Wake(); }
 
-    [StructLayout(LayoutKind.Sequential)] struct PadState { public uint Packet; public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
-    [LibraryImport("xinput1_4.dll")] private static partial uint XInputGetState(uint user, out PadState state);
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")] private static partial uint GetDpiForWindow(nint hwnd);
     [LibraryImport("kernel32.dll")] private static partial nint GetCurrentProcess();

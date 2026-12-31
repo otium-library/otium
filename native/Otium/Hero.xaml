@@ -27,7 +27,7 @@
         <Border x:Name="CoverBox" CornerRadius="10" Background="{ThemeResource Hole}"><Image x:Name="CoverArt" Stretch="Uniform" MaxHeight="330" MaxWidth="340"/></Border>
         <Button x:Name="Pencil" RequestedTheme="Dark" Style="{StaticResource Icon}" Width="38" Height="38" CornerRadius="19" Background="#E60B0B0E" Content="&#xE70F;" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Opacity="0" Visibility="Collapsed" IsTabStop="False" Click="OnPencil" AutomationProperties.Name="Choose another cover" ToolTipService.ToolTip="Choose another cover"/>
       </Grid>
-      <ItemsRepeater x:Name="Strip" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" ItemTemplate="{StaticResource TileT}" ElementPrepared="OnThumb" ElementClearing="OnThumbGone"><ItemsRepeater.Layout><StackLayout Orientation="Horizontal" Spacing="10"/></ItemsRepeater.Layout></ItemsRepeater>
+      <ItemsRepeater x:Name="Strip" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" ElementPrepared="OnThumb" ElementClearing="OnThumbGone"><ItemsRepeater.Layout><StackLayout Orientation="Horizontal" Spacing="10"/></ItemsRepeater.Layout></ItemsRepeater>
     </Grid>
   </Grid>
 </UserControl>

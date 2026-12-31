@@ -135,7 +135,7 @@ public sealed partial class SectionView : UserControl, IScreen
     }
 
     public Task Fresh() => Load(true);
-    public void Land() { if (hero.Visibility == Visibility.Visible && scroll.VerticalOffset < 1) main.Focus(FocusState.Programmatic); }
+    public void Land() { if (hero.Visibility == Visibility.Visible && scroll.VerticalOffset < 1) main.Focus(MainWindow.How); }
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; Sound.Stop(); hero.Sleep(); rows.ItemsSource = null; }
     public async void Wake()
     {
@@ -235,7 +235,7 @@ public sealed partial class ListView_ : UserControl, IScreen
         }
         if (d.Search) filters.Children.Add(find);
     }
-    public void Land() { if (tiles.FirstOrDefault()?.Holder is Control c) c.Focus(FocusState.Programmatic); }
+    public void Land() { if (tiles.FirstOrDefault()?.Holder is Control c) c.Focus(MainWindow.How); }
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; grid.ItemsSource = null; }
     public void Wake() { if (!asleep) return; asleep = false; grid.ItemsSource = tiles; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }
@@ -327,13 +327,13 @@ public sealed partial class SearchView : UserControl, IScreen
     {
         if (got.FirstOrDefault(r => r.Wipe) is not { } row || row.Live.IndexOf(t) is not (>= 0 and var i)) return;
         var next = row.Live.Count > 1 ? row.Live[i + 1 < row.Live.Count ? i + 1 : i - 1] : null; var held = keys || (t.Holder as Control)?.FocusState is not (null or FocusState.Unfocused);
-        if (held) if (next?.Holder is Control c) c.Focus(keys ? FocusState.Keyboard : FocusState.Programmatic); else box.Focus(FocusState.Programmatic);
+        if (held) if (next?.Holder is Control c) c.Focus(keys ? FocusState.Keyboard : FocusState.Programmatic); else box.Focus(MainWindow.How);
         row.Live.Remove(t); row.Tiles.Remove(t); if (row.Live.Count == 0) got.Remove(row);
         if (held && next is not null) { UpdateLayout(); (next.Holder as Control)?.Focus(keys ? FocusState.Keyboard : FocusState.Programmatic); }        // the row was laid out anew, and Windows put the keyboard somewhere else
         if (await Engine.Post("recent", new Ask { Op = "drop", Id = t.Id, Key = t.Key }) is not { Ok: true }) MainWindow.Now.Say("That did not work. Try again.");
         await Fresh();
     }
-    async Task Wipe() { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "clear", Value = "opened", Kind = kind == "" ? null : kind }); if (got.FirstOrDefault(r => r.Wipe) is { } row) got.Remove(row); await Fresh(); }
+    async Task Wipe() { box.Focus(MainWindow.How); await Engine.Post("recent", new Ask { Op = "clear", Value = "opened", Kind = kind == "" ? null : kind }); if (got.FirstOrDefault(r => r.Wipe) is { } row) got.Remove(row); await Fresh(); }
     public bool Key(Windows.System.VirtualKey k)
     {
         if (k != Windows.System.VirtualKey.Delete || Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not FrameworkElement { DataContext: Tile { Off: not null } t }) return false;
@@ -348,17 +348,17 @@ public sealed partial class SearchView : UserControl, IScreen
     void Lately(List<string> words)
     {
         lately.Children.Clear(); Look.Show(lately, words.Count > 0); if (words.Count == 0) return;
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = "Recent searches", Style = Look.Of("Head"), VerticalAlignment = VerticalAlignment.Center }, Look.Button("Clear", "Link", async () => { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "clear", Value = "words" }); await Fresh(); }) } };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new TextBlock { Text = "Recent searches", Style = Look.Of("Head"), VerticalAlignment = VerticalAlignment.Center }, Look.Button("Clear", "Link", async () => { box.Focus(MainWindow.How); await Engine.Post("recent", new Ask { Op = "clear", Value = "words" }); await Fresh(); }) } };
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 }; foreach (var w in words) line.Children.Add(One(w)); lately.Children.Add(top); lately.Children.Add(Look.Across(line));
         FrameworkElement One(string w)
         {
-            var again = Look.Button("", "Small", () => { box.Text = w; box.SelectionStart = w.Length; box.Focus(FocusState.Programmatic); typing.Stop(); _ = Go(); Keep(null); }); again.Padding = new(14, 0, 34, 0);
+            var again = Look.Button("", "Small", () => { box.Text = w; box.SelectionStart = w.Length; box.Focus(MainWindow.How); typing.Stop(); _ = Go(); Keep(null); }); again.Padding = new(14, 0, 34, 0);
             again.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { new FontIcon { Glyph = "\uE81C", FontSize = 13, Opacity = 0.75 }, new TextBlock { Text = w, MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis } } }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(again, "Search again: " + w);
             var off = new Button { Style = Look.Of("Icon"), Content = "\uE711", Width = 26, Height = 26, FontSize = 10, CornerRadius = new(13), Margin = new(0, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center }; Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(off, "Forget this search: " + w);
-            off.Click += async (_, _) => { box.Focus(FocusState.Programmatic); await Engine.Post("recent", new Ask { Op = "drop", Value = w }); await Fresh(); }; return new Grid { Children = { again, off } };
+            off.Click += async (_, _) => { box.Focus(MainWindow.How); await Engine.Post("recent", new Ask { Op = "drop", Value = w }); await Fresh(); }; return new Grid { Children = { again, off } };
         }
     }
-    public void Land() => box.Focus(FocusState.Programmatic);
+    public void Land() => box.Focus(MainWindow.How);
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; rows.ItemsSource = null; best.Sleep(); }
     public void Wake() { if (!asleep) return; asleep = false; rows.ItemsSource = got; best.Wake(); UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }
@@ -392,7 +392,7 @@ public sealed partial class BestCard : UserControl
     void Acts(Tile n)
     {
         var open = Look.Button("Open", "Act", () => MainWindow.Now.Page(n, cover)); acts.Children.Clear(); acts.Children.Add(open); if (n.Mine || n.Key is null || n.Kind is "person" or "album") return;
-        Button b = null!; void Mark(bool on) { n.Mine = on; if (on && b.FocusState != FocusState.Unfocused) open.Focus(FocusState.Programmatic); b.IsEnabled = !on; b.Content = (n.Kind, on) switch { ("game", true) => "On your wishlist", ("game", _) => "Add to wishlist", ("music", true) => "Saved", ("music", _) => "Save it", (_, true) => "On your plan", _ => "Add to plan" }; if (!on) n.Id = null; }
+        Button b = null!; void Mark(bool on) { n.Mine = on; if (on && b.FocusState != FocusState.Unfocused) open.Focus(MainWindow.How); b.IsEnabled = !on; b.Content = (n.Kind, on) switch { ("game", true) => "On your wishlist", ("game", _) => "Add to wishlist", ("music", true) => "Saved", ("music", _) => "Save it", (_, true) => "On your plan", _ => "Add to plan" }; if (!on) n.Id = null; }
         b = Look.Button("", "Act", async () => { Mark(true); if (await Engine.Post("do", new Ask { Op = "add", Key = n.Key }) is { Ok: true } a) { n.Id = a.Id; MainWindow.Now.Added(a, n.Title, n.Kind, null, n.Key, () => Mark(false)); } else { Mark(false); MainWindow.Now.Say("That did not work. Try again."); } }); Mark(false); acts.Children.Add(b);
     }
     async Task Paint(Tile n, int me)

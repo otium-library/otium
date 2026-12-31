@@ -115,7 +115,7 @@ public sealed partial class Crop : UserControl, IOver
             default: return false;
         }
     }
-    public void Land() => use.Focus(FocusState.Programmatic);
+    public void Land() => use.Focus(MainWindow.How);
     public void Closing() { pic.Source = null; whole.Dispose(); }
 }
 
@@ -201,7 +201,7 @@ public sealed partial class PickView : UserControl, IScreen
         wait.Done(); message.Text = rows.Count > 0 ? "" : "There are no pictures of this one. Try another title."; Put(rows);
     }
     public Task Fresh() => Task.CompletedTask;
-    public void Land() => box.Focus(FocusState.Programmatic);
+    public void Land() => box.Focus(MainWindow.How);
     public void Sleep() { asleep = true; wasAt = scroll.VerticalOffset; rows.ItemsSource = null; }
     public void Wake() { if (!asleep) return; asleep = false; rows.ItemsSource = all; UpdateLayout(); scroll.ChangeView(null, wasAt, null, true); }
 }

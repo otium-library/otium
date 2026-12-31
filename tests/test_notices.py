@@ -334,6 +334,20 @@ class Told(unittest.TestCase):
             self.assertIsNone(N.act({"op": "open", "id": "../../x"})["to"])
             self.assertIn("error", N.act({"op": "sing"}))
 
+    def test_read_dismissed_cleared_and_taken_back(self):
+        kept = {"s": {**self.s, "list": [{"id": i, "kind": "music", "title": i, "text": "", "at": datetime.now().isoformat(), "read": False, "shown": True} for i in "abcd"]}}
+        ids = lambda: "".join(n["id"] for n in kept["s"]["list"])  # noqa: E731
+        with mock.patch.object(N, "load_json", lambda *_: json.loads(json.dumps(kept["s"]))), mock.patch.object(N, "save_json", lambda _, s: kept.update(s=s)), mock.patch.object(prefs, "tell", lambda *_: {"on": True}):
+            self.assertEqual(N.act({"op": "read", "id": "a"})["unread"], 3)
+            self.assertEqual((N.act({"op": "drop", "id": "b"})["unread"], ids()), (2, "acd"))
+            N.act({"op": "drop", "id": "nobody"})                               # nothing went, so what went before can still come back
+            kept["s"]["list"].insert(0, {**kept["s"]["list"][0], "id": "new", "read": False})
+            self.assertEqual((N.act({"op": "back"})["unread"], ids()), (4, "newabcd"))
+            self.assertEqual((N.act({"op": "back"})["unread"], ids()), (4, "newabcd"))
+            self.assertEqual((N.act({"op": "clear"})["unread"], ids()), (0, ""))
+            self.assertEqual((N.act({"op": "back"})["unread"], ids()), (4, "newabcd"))
+            self.assertEqual((N.act({"op": "read"})["unread"], ids()), (0, "newabcd"))
+
 
 class Sites(unittest.TestCase):
     def test_films_where_you_live(self):

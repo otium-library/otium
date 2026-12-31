@@ -52,7 +52,7 @@ public sealed class Sift
         var word = new TextBlock { FontSize = 13.5, MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 0, 1) }; var down = new FontIcon { Glyph = "\uE70D", FontSize = 9, Opacity = 0.8, Margin = new(8, 2, 0, 0) };
         var open = new Button { Style = Look.Of("Small"), Background = Look.Ink(0), Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { word, down } } }; var off = new Button { Style = Look.Of("Small"), Background = Look.Ink(0), Width = 32, Padding = new(0, 0, 4, 0), Content = new FontIcon { Glyph = "\uE711", FontSize = 10 } };
         var all = new Border { CornerRadius = new(17), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { open, off } } }; var p = new Pill(all, open, word, down, off);
-        open.Click += (_, _) => Open(p); off.Click += (_, _) => { open.Focus(FocusState.Programmatic); Set(p, ""); }; Look.Press(open); return p;
+        open.Click += (_, _) => Open(p); off.Click += (_, _) => { open.Focus(MainWindow.How); Set(p, ""); }; Look.Press(open); return p;
     }
     /// Shown at once; the titles follow.
     void Set(Pill p, string value, string name = "")
@@ -74,14 +74,14 @@ public sealed class Sift
     void One(Pill p)
     {
         var g = p.Now; var list = new StackPanel { Spacing = 2 }; Control? now = null; foreach (var o in g.Options) { var b = Option(o.Label, null, o.Value == g.Value, null, () => { Tiers.Shut(); Set(p, o.Value); }); list.Children.Add(b); if (o.Value == g.Value) now = b; }
-        Tiers.Sheet(p.Open, new StackPanel { Width = 260, Spacing = 12, Children = { Head(g), Tall(list, 400) } }, 300, () => now ?? list.Children.FirstOrDefault() as Control);
+        Tiers.Sheet(p.Open, new Fit { Width = 260, Spacing = 12, Children = { Head(g), Tall(list, 400) } }, 300, () => now ?? list.Children.FirstOrDefault() as Control);
     }
     /// Several at once. Every one counts as soon as it is pressed, and the page behind follows.
     void Many(Pill p)
     {
         var g = p.Now; var on = g.Value.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList(); var chips = new Flow(); var note = new TextBlock { Text = "Pick several to find titles that are all of them.", FontSize = 13, Opacity = Prefs.Soft, TextWrapping = TextWrapping.Wrap };
         foreach (var o in g.Options) { var c = new ToggleButton { Content = o.Label, IsChecked = on.Contains(o.Value), Style = Look.Of("Chip") }; void Turned(bool yes) { if (yes) on.Add(o.Value); else on.Remove(o.Value); Set(p, string.Join('|', on)); } c.Checked += (_, _) => Turned(true); c.Unchecked += (_, _) => Turned(false); chips.Children.Add(c); }
-        var done = Look.Button("Done", "Lead", () => Tiers.Shut()); done.HorizontalAlignment = HorizontalAlignment.Left; Tiers.Sheet(p.Open, new StackPanel { Width = 400, Spacing = 14, Children = { Head(g), note, Tall(chips, 320), done } }, 440, () => chips.Children.FirstOrDefault() as Control);
+        var done = Look.Button("Done", "Lead", () => Tiers.Shut()); done.HorizontalAlignment = HorizontalAlignment.Left; Tiers.Sheet(p.Open, new Fit { Width = 400, Spacing = 14, Children = { Head(g), note, Tall(chips, 320), done } }, 440, () => chips.Children.FirstOrDefault() as Control);
     }
     void Years(Pill p)
     {
@@ -104,7 +104,7 @@ public sealed class Sift
             foreach (var o in d.People) list.Children.Add(Option(o.Label, o.Text, o.Value == g.Value, Face(o), () => { Tiers.Shut(); Set(p, o.Value, o.Label); })); Look.Put(note, d.People.Count == 0 ? $"Nobody found for \u201C{text}\u201D. Try the full name." : null);
         }
         wait.Tick += (_, _) => Find(); box.TextChanged += (_, _) => { wait.Stop(); wait.Start(); }; box.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) { e.Handled = true; if (wait.IsEnabled) Find(); else if (list.Children.FirstOrDefault() is Button b && g.Value == "") ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke(); } else if (e.Key == VirtualKey.Down && list.Children.FirstOrDefault() is Control c) { e.Handled = true; c.Focus(FocusState.Keyboard); } };
-        box.Text = g.Options.FirstOrDefault()?.Label is { Length: > 0 } was ? was : g.Key == "who" ? Guess : ""; box.SelectAll(); var fly = Tiers.Sheet(p.Open, new StackPanel { Width = 340, Spacing = 12, Children = { Head(g), box, note, Tall(list, 340) } }, 380, () => box); fly.Closed += (_, _) => { wait.Stop(); turn++; }; Find();
+        box.Text = g.Options.FirstOrDefault()?.Label is { Length: > 0 } was ? was : g.Key == "who" ? Guess : ""; box.SelectAll(); var fly = Tiers.Sheet(p.Open, new Fit { Width = 340, Spacing = 12, Children = { Head(g), box, note, Tall(list, 340) } }, 380, () => box); fly.Closed += (_, _) => { wait.Stop(); turn++; }; Find();
     }
     static FrameworkElement Face(Choice o)
     {

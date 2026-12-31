@@ -13,6 +13,11 @@
           <Grid ColumnSpacing="9"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <FontIcon x:Name="Glass" Glyph="&#xE721;" FontSize="13" Margin="10,0,9,0"/><TextBlock x:Name="SearchWord" Grid.Column="1" Text="Search" VerticalAlignment="Center" Margin="0,0,0,1"/><TextBlock x:Name="SearchKeys" Grid.Column="2" Text="Ctrl F" FontSize="12" Opacity="0.92" VerticalAlignment="Center" Margin="0,0,13,0"/></Grid>
         </Button>
+        <Grid x:Name="BellBox" Width="32" Height="32">
+          <Button x:Name="BellButton" Style="{StaticResource Icon}" Content="&#xEA8F;" FontSize="15" Click="OnBell" AutomationProperties.Name="Notifications" ToolTipService.ToolTip="Notifications"/>
+          <Ellipse x:Name="BellRing" Margin="-3" StrokeThickness="2" IsHitTestVisible="False" Visibility="Collapsed"/>
+          <Border x:Name="BellCount" IsHitTestVisible="False" Visibility="Collapsed" MinWidth="19" Height="19" Padding="4,0,4,0" CornerRadius="9.5" BorderThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="-14,-6,-7,0"><TextBlock x:Name="BellNumber" Foreground="White" FontSize="10.5" FontWeight="Bold" IsTextScaleFactorEnabled="False" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/></Border>
+        </Grid>
         <Button x:Name="ProfileButton" Style="{StaticResource TileButton}" Width="32" Height="32" UseSystemFocusVisuals="True" FocusVisualMargin="-4" CornerRadius="16" Click="OnProfile" AutomationProperties.Name="You: profile, settings and accounts" ToolTipService.ToolTip="Profile, settings and accounts"/>
       </StackPanel>
     </Grid>
@@ -20,6 +25,7 @@
     <Border x:Name="Toast" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,24,28" Padding="20,10,12,10" CornerRadius="24" Background="{ThemeResource Says}" MinHeight="48">
       <StackPanel Orientation="Horizontal" Spacing="12"><TextBlock x:Name="ToastText" Foreground="{ThemeResource SaysInk}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="620" Margin="0,0,8,1"/><Button x:Name="ToastButton" Style="{StaticResource Small}" Height="30" Background="{ThemeResource SaysVeil}" Foreground="{ThemeResource SaysInk}" Click="OnToast"/></StackPanel>
     </Border>
+    <Border x:Name="Signs" Visibility="Collapsed" IsHitTestVisible="False" RequestedTheme="Dark" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,20" Padding="14,7,18,7" CornerRadius="20" Background="#F0141419" BorderBrush="#26FFFFFF" BorderThickness="1"/>
     <TextBlock x:Name="Message" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="17" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"/>
   </Grid>
 </Window>

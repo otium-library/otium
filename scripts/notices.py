@@ -464,8 +464,13 @@ def choose(key, value):
     return {"ok": True}
 
 
+def left(s):
+    """The number on the bell. None while notifications are off: then nothing waits for you."""
+    return _unread(s) if prefs.tell()["on"] else 0
+
+
 def unread():
-    return _unread(_state()) if prefs.tell()["on"] else 0
+    return left(_state())
 
 
 def act(b):
@@ -481,14 +486,20 @@ def act(b):
             if n:
                 n["read"] = True
                 save_json(FILE, s)
-            return {"ok": True, "unread": _unread(s), "to": {"id": n.get("ref"), "key": n.get("card"), "url": n.get("url"), "go": n.get("go"), "kind": n.get("medium"), "title": n.get("short") or n["title"], "poster": n.get("poster"), "wide": n.get("wide")} if n else None}
-        if op == "read":
+            return {"ok": True, "unread": left(s), "to": {"id": n.get("ref"), "key": n.get("card"), "url": n.get("url"), "go": n.get("go"), "kind": n.get("medium"), "title": n.get("short") or n["title"], "poster": n.get("poster"), "wide": n.get("wide")} if n else None}
+        if op == "read":                            # one of them, or all
             for n in s["list"]:
-                n["read"] = True
-            save_json(FILE, s)
-            return {"ok": True, "unread": 0}
-        if op == "clear":
-            s["list"] = []
-            save_json(FILE, s)
-            return {"ok": True, "unread": 0}
-    return {"error": "that is not something this can do"}
+                n["read"] = n["read"] or b.get("id") in (None, n["id"])
+        elif op in ("drop", "clear"):               # one of them goes, or all. What went last can come back
+            out = [n for n in s["list"] if op == "clear" or n["id"] == b.get("id")]
+            if out:
+                s["gone"] = {"order": [n["id"] for n in s["list"]], "items": out}
+                s["list"] = [n for n in s["list"] if n not in out]
+        elif op == "back":                          # where it stood, under what has come since
+            gone = s.pop("gone", None) or {"order": [], "items": []}
+            was = {n["id"]: n for n in gone["items"] + s["list"]}
+            s["list"] = [n for n in s["list"] if n["id"] not in gone["order"]] + [was[i] for i in gone["order"] if i in was]
+        else:
+            return {"error": "that is not something this can do"}
+        save_json(FILE, s)
+        return {"ok": True, "unread": left(s)}
