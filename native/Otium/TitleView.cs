@@ -396,6 +396,7 @@ public sealed partial class TitleView : UserControl, IScreen
         {
             var w = Part(d.Kind is "book" or "manga" ? "Where to read" : "Where to watch", new TextBlock { Text = d.Where, FontSize = 14.5, TextWrapping = TextWrapping.Wrap });
             if (d.WhereLink is not null) { var b = Look.Button("See the options", "Small", () => Look.Browse(d.WhereLink)); b.HorizontalAlignment = HorizontalAlignment.Left; w.Children.Add(b); }
+            if (d.WhereBy is not null) w.Children.Add(new TextBlock { Text = $"Streaming data from {d.WhereBy}", Style = Look.Of("Soft"), FontSize = 12.5 });
             right.Children.Add(w);
         }
         Facts(right, "Facts", d.Facts); Facts(right, d.NeedsTitle ?? "What your PC needs", d.Needs);

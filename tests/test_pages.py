@@ -169,6 +169,13 @@ class Pages(unittest.TestCase):
             met = people.known("tmdb-tv-7", pages.library(), "key")
         self.assertEqual([(p["name"], [i["title"] for i in items]) for p, items in met], [("Somebody", ["Seen It"])])
 
+    def test_who_says_where_it_streams_is_named(self):
+        card = {"key": "tmdb-movie-11", "medium": "movie", "title": "Seen It", "year": 2001, "poster": "https://p", "ids": {"tmdb": "11"}, "source": "TMDB", "genres": []}
+        for where, by in (({"region": "Bangladesh", "link": "https://w", "names": ["Netflix"]}, "JustWatch"), ({"links": [["Crunchyroll", "https://c"]]}, None), (None, None)):
+            with mock.patch.object(lookup, "title", return_value={"card": card, "where": where}):
+                got = pages.title({"key": "tmdb-movie-11", "full": "1"})
+            self.assertEqual((bool(got.get("where")), got.get("whereBy")), (bool(where), by))
+
     def test_more_from_the_people_leaves_out_the_title_and_its_series(self):
         def film(n, **k):
             return {"key": f"tmdb-movie-{n}", "medium": "movie", "title": f"Film {n}", "poster": "https://p", "year": 2000 + n, "genres": ["Drama"], "ids": {"tmdb": str(n)}, "source": "TMDB", **k}

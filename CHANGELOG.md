@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.0-beta.10
+- **Better search without a TMDB key.** Real films that were missed are found, and most have their year now.
+- **Where the streaming names come from.** "Where to watch" and its notifications name JustWatch, which collects them.
+- Fixed: people and articles stood among the films of a search, each with an "Add" button.
+
 ## 3.7.0-beta.9
 - **Controllers, fully.** Xbox, PlayStation and Switch controllers reach every button on every page. The bottom of the window shows what each button does, with the signs of the controller you hold.
 - **Letters on the screen.** Y (triangle) opens the search with a keyboard you use with the controller. It opens in every text box.

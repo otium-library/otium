@@ -182,7 +182,8 @@ def simkl_pool(kind, lib):
 # ------------------------------------------------------------------ Wikipedia (films without a key, and games no PC store sells)
 
 WIKI = "https://en.wikipedia.org/w/api.php?"
-NOT = re.compile(r"soundtrack|album|song|character|developer|company|director|actor|actress|composer|episode|season|franchise|media franchise|\blist\b|studio|publisher|genre|award|console|engine|magazine|writer|author|novelist|festival|event|convention|score by", re.I)
+NOT = re.compile(r"soundtrack|album|song|character|developer|company|director|actor|actress|composer|episode|season|franchise|media franchise|\blist\b|studio|publisher|genre|award|console|engine|magazine|writer|author|novelist|festival|event|convention|score by|"
+                 r"\(born\b|producer|editor|cinematographer|filmmaker|animator|critic|adaptations|analysis|(?:film|game|novel|book) series|^music\b", re.I)
 IS = (("game", r"video game|computer game|mobile game|arcade game"), ("anime", r"anime (television )?series|anime film"), ("manga", r"\bmanga\b"), ("tv", r"television series|TV series|miniseries|sitcom|web series|television show|drama series|television programme"),
       ("movie", r"\bfilm\b"), ("book", r"\bnovel\b|\bnovella\b|\bbook\b|\bmemoir\b|short story collection"))
 
@@ -199,7 +200,7 @@ def wiki_card(p, kind=None):
     kind = kind or wiki_kind(desc)
     if not kind:
         return None
-    year = re.search(r"\b(1[89]\d\d|20\d\d)\b", desc)
+    year = re.search(r"\b(1[89]\d\d|20\d\d)\b", desc) or re.search(r"\b(?:is|was) an? (?:upcoming )?(1[89]\d\d|20\d\d)\b", re.sub(r"\s+", " ", (p.get("extract") or "")[:500]))
     by = re.search(r"\bby (.+)$", desc)
     img = ((p.get("thumbnail") or {}).get("source") or "").split("?")[0]
     return {"key": f"wiki-{p['pageid']}", "medium": kind, "title": re.sub(r"\s*\([^)]*\)$", "", p["title"]), "year": int(year[1]) if year else None, "creator": by[1] if by else None,
@@ -213,9 +214,39 @@ def _wiki(**kw):
     return sorted(((d.get("query") or {}).get("pages") or {}).values(), key=lambda p: p.get("index", 0))
 
 
+ROOTS = {"Q11424": "movie", "Q5398426": "tv", "Q7889": "game", "Q7725634": "book"}
+KINDS = """SELECT ?i ?k (MIN(?d) AS ?day) WHERE { VALUES ?i { %s } OPTIONAL { ?i wdt:P31/wdt:P279* ?k. VALUES ?k { %s } } OPTIONAL { ?i wdt:P577|wdt:P580 ?d } } GROUP BY ?i ?k"""
+
+
+def wiki_what(ids):
+    """{number: ({what it is}, year)} from Wikidata. A person or an article about films is nothing of all this. Asked this way it is 3 kB, all their claims would be 2 MB."""
+    q, out = KINDS % (" ".join("wd:" + i for i in ids), " ".join("wd:" + k for k in ROOTS)), {}
+    for r in W._get("https://query.wikidata.org/sparql?" + _q(query=q, format="json"), timeout=4, retries=0)["results"]["bindings"] if ids else []:
+        kinds, _ = out.setdefault(r["i"]["value"].rsplit("/", 1)[-1], (set(), None))
+        if "k" in r:
+            kinds.add(ROOTS[r["k"]["value"].rsplit("/", 1)[-1]])
+        day = (r.get("day") or {}).get("value", "")[:4]
+        out[r["i"]["value"].rsplit("/", 1)[-1]] = (kinds, int(day) if day.isdigit() else None)
+    return out
+
+
 def wiki_search(q, kinds=None):
     word = {"movie": " film", "tv": " television series", "game": " video game", "book": " novel"}.get(kinds[0]) if kinds and len(kinds) == 1 else ""
-    return [c for c in map(wiki_card, _wiki(generator="search", gsrsearch=q + (word or ""), gsrlimit=20)) if c and c["poster"] and (not kinds or c["medium"] in kinds)]
+    pages = [p for p in _wiki(generator="search", gsrsearch=q + (word or ""), gsrlimit=20) if p.get("thumbnail")]
+    number = lambda p: (p.get("pageprops") or {}).get("wikibase_item")                                                 # noqa: E731
+    try:
+        known = wiki_what([n for n in map(number, pages) if n])
+    except (RuntimeError, ValueError, KeyError):      # away: the line under the title has to do
+        known = {}
+    out = []
+    for p in pages:
+        kind, (what, year) = wiki_kind(p.get("description")), known.get(number(p), (None, None))
+        if what is not None:                          # Wikidata has the last word. An anime or a manga is a film, a series or a book there
+            kind = kind if what and (kind in what or kind in ("anime", "manga")) else next((k for k in ("movie", "tv", "game") if k in what), None)
+        c = kind and wiki_card(p, kind)
+        if c and (not kinds or kind in kinds):
+            out.append({**c, "year": c["year"] or year})
+    return out
 
 
 CLAIMS = {"P345": "imdb", "P4947": "tmdb", "P4983": "tmdb", "P1733": "steam", "P4086": "mal", "P8729": "anilist"}

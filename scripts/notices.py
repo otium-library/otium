@@ -173,7 +173,7 @@ def days(known, was, by, now):
             yield _made(f"home:{ref}", "home", medium, f"{name} can be watched at home", f"To rent or buy, {'from today' if h == now.date() else 'since ' + _day(h, now)}.", **base)
         new = [p for p in k.get("on") or [] if p not in (old.get("on") or [])] if old is not None and k.get("on") else []
         if new:
-            yield _made(f"on:{ref}:{new[0]}", "home", medium, f"{name} is on {_names(new)}", "It is on your plan.", **base)
+            yield _made(f"on:{ref}:{new[0]}", "home", medium, f"{name} is on {_names(new)}", "It is on your plan. Found by JustWatch.", **base)
 
 
 def albums(rows, now):

@@ -50,6 +50,7 @@ Otium asks these services directly from your computer. None of them endorses or 
 | Service | Used for | Note |
 |---|---|---|
 | TMDB | Films, series, people, pictures | This product uses the TMDB API but is not endorsed or certified by TMDB. |
+| JustWatch | Where a film or series streams, through TMDB | Named under "Where to watch" and in notifications about it |
 | TVmaze | Series, episodes, cast | Data licensed under CC BY-SA 4.0, tvmaze.com |
 | Simkl | Your lists, charts, scores | simkl.com |
 | AniList | Anime, manga, characters | anilist.co |

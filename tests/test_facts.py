@@ -14,6 +14,7 @@ os.environ.setdefault("EH_HOME", tempfile.mkdtemp(prefix="eh-test-"))          #
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import art  # noqa: E402
+import catalog  # noqa: E402
 import core  # noqa: E402
 import facts  # noqa: E402
 import world as W  # noqa: E402
@@ -172,6 +173,35 @@ class Shop(unittest.TestCase):
             now = core.load_json(path, {})["cards"]["steam-7"]
             self.assertEqual((now["year"], now["tags"], now["because"]), (2001, ["gem"], ["x"]))
             self.assertNotIn("game", W.stale())
+
+
+class Wikipedia(unittest.TestCase):
+    """What the search offers from Wikipedia when there is no key for TMDB."""
+
+    def look(self, away=False, kinds=None):
+        page = lambda n, title, desc, text="": {"pageid": n, "index": n, "title": title, "description": desc, "extract": text, "thumbnail": {"source": "https://p"}, "pageprops": {"wikibase_item": f"Q{n}"}}  # noqa: E731
+        pages = [page(1, "Dune (2021 film)", "Film by Denis Villeneuve", "Dune (titled onscreen as Dune: Part One) is a 2021 American epic space opera film."), page(2, "Emma Thomas", "British film producer (born 1971)"),
+                 page(3, "Jennifer Lame", "American film editor"), page(4, "Batman in film", "Film adaptations of the DC superhero"), page(5, "The Odyssey", "Film analysis"), page(6, "Harry Potter (film series)", "Fantasy film series"),
+                 page(7, "Dune (1984 film)", "American space opera by David Lynch", "Dune is a 1984 American epic space opera film."), page(8, "Dune: Prophecy", "American television series"),
+                 page(9, "Tokyo Godfathers", "2003 anime film by Satoshi Kon"), page(10, "Glossary of Dune", ""), page(11, "The Legend of Zelda", "Video game series")]
+        what = {1: "Q11424", 7: "Q11424", 8: "Q5398426", 9: "Q11424", 10: "Q7725634"}
+        rows = [{"i": {"value": f"http://www.wikidata.org/entity/Q{n}"}, **({"k": {"value": f"http://www.wikidata.org/entity/{what[n]}"}} if n in what else {}), **({"day": {"value": "2024-11-17T00:00:00Z"}} if n == 8 else {})} for n in range(1, 12)]
+
+        def get(url, **_):
+            if "wikidata.org" not in url:
+                return {"query": {"pages": {p["pageid"]: p for p in pages}}}
+            if away:
+                raise RuntimeError("away")
+            return {"results": {"bindings": rows}}
+        with mock.patch.object(W, "_get", side_effect=get):
+            return [(c["title"], c["medium"], c["year"]) for c in catalog.wiki_search("dune", kinds)]
+
+    def test_people_and_articles_are_not_offered(self):
+        self.assertEqual(self.look(), [("Dune", "movie", 2021), ("Dune", "movie", 1984), ("Dune: Prophecy", "tv", 2024), ("Tokyo Godfathers", "anime", 2003)])
+        self.assertEqual(self.look(kinds=["tv"]), [("Dune: Prophecy", "tv", 2024)])
+
+    def test_the_words_alone_do_when_wikidata_is_away(self):
+        self.assertEqual(self.look(away=True), [("Dune", "movie", 2021), ("Dune: Prophecy", "tv", None), ("Tokyo Godfathers", "anime", 2003)])
 
 
 if __name__ == "__main__":

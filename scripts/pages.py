@@ -508,7 +508,7 @@ def title(q, places=None):
     w = whole.get("where") or {}
     if w.get("names"):
         out["where"] = f"In {w['region']}: " + ", ".join(w["names"])
-        out["whereLink"] = w.get("link")
+        out["whereLink"], out["whereBy"] = w.get("link"), "JustWatch"          # TMDB gives these names on the condition that their source is told
     elif w.get("links"):
         out["where"], out["whereLink"] = "Streams on " + ", ".join(a for a, _ in w["links"]), w["links"][0][1]
     if whole.get("trailer"):

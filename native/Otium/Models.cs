@@ -207,7 +207,7 @@ public sealed class TitleData
 {
     public string? Id { get; set; } public string? Key { get; set; } public string Kind { get; set; } = ""; public string Title { get; set; } = ""; public string? Meta { get; set; } public string? Why { get; set; }
     public string? Tagline { get; set; } public string? Text { get; set; } public string? Poster { get; set; } public string? Back { get; set; } public string? Wide { get; set; } public string? Logo { get; set; }
-    public string? Url { get; set; } public string? Hear { get; set; } public string? Trailer { get; set; } public string? Sub { get; set; } public string? Where { get; set; } public string? WhereLink { get; set; }
+    public string? Url { get; set; } public string? Hear { get; set; } public string? Trailer { get; set; } public string? Sub { get; set; } public string? Where { get; set; } public string? WhereLink { get; set; } public string? WhereBy { get; set; }
     public bool Mine { get; set; } public bool Manual { get; set; } public bool Favorite { get; set; } public double MyRating { get; set; } public string Status { get; set; } = ""; public string Notes { get; set; } = "";
     public string? From { get; set; } public string? Unit { get; set; } public int Done { get; set; } public int Total { get; set; } public int Next { get; set; } public double Progress { get; set; }
     public List<Choice> Statuses { get; set; } = []; public List<Choice> Ratings { get; set; } = []; public List<Choice> Dates { get; set; } = []; public List<Choice> Facts { get; set; } = [];
