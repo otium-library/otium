@@ -108,7 +108,7 @@ def http(url, *, data=None, headers=None, timeout=30, retries=2):
                 time.sleep(max(3 * (attempt + 1), int(said) + 1 if said.isdigit() else 0))
                 continue
             raise RuntimeError(f"HTTP {e.code} from {urllib.parse.urlsplit(url).netloc}") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.IncompleteRead) as e:
             gone = isinstance(e, urllib.error.URLError) and isinstance(e.reason, TimeoutError)
             if attempt < retries - gone:
                 time.sleep(1 if gone else 2)
