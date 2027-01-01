@@ -188,6 +188,31 @@ class Connect(Clean):
         self.assertEqual((items[0]["progress"], items[0]["year"], items[1]["dates"]["finished"], items[2]["progress"]["total"]), ({"done": 3, "total": 24, "unit": "episodes"}, 2011, "2020-05-06", None))
         self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(asked[0]).query)["limit"], ["1000"])
 
+    def test_http_retries_incomplete_read(self):
+        import http.client
+        import io
+
+        class FakeResponse(io.BytesIO):
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        calls = []
+
+        def fake_urlopen(req, timeout=30):
+            calls.append(req.full_url)
+            if len(calls) == 1:
+                raise http.client.IncompleteRead(b"partial", 10)
+            return FakeResponse(b"ok")
+
+        with mock.patch.object(C.urllib.request, "urlopen", side_effect=fake_urlopen), mock.patch.object(C.time, "sleep"):
+            self.assertEqual(C.http("https://example.test/incomplete"), "ok")
+        self.assertEqual(len(calls), 2)
+
     def test_the_permission_is_never_carried_to_another_address(self):
         self.key("mal")
         page = json.dumps({"data": [node(1)], "paging": {"next": "https://elsewhere.example/v2"}})
